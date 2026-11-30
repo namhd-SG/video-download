@@ -4,7 +4,7 @@ import numpy as np
 
 from tiktok_music_downloader.thay_logo.box_moi import BoxMoi
 from tiktok_music_downloader.thay_logo.ho_logo import (
-    VideoHo, cong_cum_ho, gom_ho, quy_dao_ho, co_mat_bien, dung_mau_bien, bien_co_mat, NGUONG_CO_MAT_BIEN)
+    VideoHo, bo_sung_box_ho, cong_cum_ho, gom_ho, quy_dao_ho, co_mat_bien, dung_mau_bien, bien_co_mat, NGUONG_CO_MAT_BIEN)
 
 FPS, W, H = 30.0, 1000, 1000
 CHO_A, CHO_B, CHO_C = (100, 100, 100, 100), (600, 200, 100, 100), (300, 700, 120, 100)
@@ -129,3 +129,32 @@ def test_mau_bien_va_co_mat_bien_bien_hop():
     f = np.zeros((50, 50), np.uint8)
     assert co_mat_bien(f, (200, 200, 20, 20), mau) == 0.0  # ngoài khung
     assert co_mat_bien(f, (0, 0, 30, 30), mau) == 0.0  # crop phẳng
+
+
+def test_bo_sung_box_ho_bom_hit_anh_em_vao_video_thieu():
+    # v1 thấy đoạn A (2 hit) + B; v2 thấy A (1 hit) + B ⇒ đoạn A họ = 3 hit / 2 video qua cổng ⇒ v2 nhận 2 box A tại giây hit của v1
+    v1, v2 = vid("v1", [LICH[0], LICH[1], LICH[2]]), vid("v2", [(2.2, CHO_A), LICH[3]])
+    them = bo_sung_box_ho([v1, v2])
+    a_v2 = sorted(b.khung for b in them["v2"] if (b.x, b.y) == CHO_A[:2])
+    assert a_v2 == [round(2.0 * FPS), round(2.4 * FPS)]
+    assert all((b.w, b.h) == CHO_A[2:] and b.nguon == "agy" for b in them["v2"] if (b.x, b.y) == CHO_A[:2])
+    assert sorted(b.khung for b in them["v1"] if (b.x, b.y) == CHO_A[:2]) == [round(2.2 * FPS)]
+
+
+def test_bo_sung_box_ho_khong_bom_khi_doan_khong_qua_cong_hoac_video_le():
+    # đoạn C chỉ 1 hit cả họ ⇒ không qua cổng ⇒ không bơm C; v3 lẻ họ ⇒ không nhận gì
+    v1, v2 = vid("v1", [LICH[0], LICH[2], LICH[4]]), vid("v2", [LICH[1], LICH[3]], dt=0.1)
+    v3 = vid("v3", [(2.0, CHO_B), (6.0, CHO_C)])
+    them = bo_sung_box_ho([v1, v2, v3])
+    assert them["v3"] == []
+    assert not any((b.x, b.y) == CHO_C[:2] for b in them["v1"] + them["v2"])
+
+
+def test_bo_sung_box_ho_doi_toa_do_theo_co_video_va_fps():
+    # cùng họ, khác độ phân giải ⇒ box bơm theo pixel của video nhận; fps khác ⇒ khung theo giây
+    a = VideoHo("a", 30.0, 360, tuple(BoxMoi(round(t * 30), *b) for t, b in LICH[:4]), W, H)
+    b = VideoHo("b", 30.0, 360, tuple(BoxMoi(round(t * 30), b_[0] // 2, b_[1] // 2, b_[2] // 2, b_[3] // 2)
+                                      for t, b_ in [LICH[0], LICH[2]]), W // 2, H // 2)
+    them = bo_sung_box_ho([a, b])
+    assert {(x.khung, x.x, x.y, x.w, x.h) for x in them["b"]} == {
+        (72, 50, 50, 50, 50), (192, 300, 100, 50, 50)}

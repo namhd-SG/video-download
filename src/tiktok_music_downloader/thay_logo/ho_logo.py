@@ -158,3 +158,31 @@ def quy_dao_ho(ho: Sequence[VideoHo]) -> list[DoanHo]:
 def cong_cum_ho(doan: DoanHo) -> bool:
     """Cổng an toàn họ: đoạn đủ tin khi ≥ HIT_TOI_THIEU_DOAN_HO hit từ ≥ VIDEO_TOI_THIEU_DOAN_HO video khác nhau."""
     return len(doan.hits) >= HIT_TOI_THIEU_DOAN_HO and len({h.video for h in doan.hits}) >= VIDEO_TOI_THIEU_DOAN_HO
+
+
+def bo_sung_box_ho(videos: Sequence[VideoHo],
+                   khop_bien: Callable[[VideoHo, VideoHo], bool] | None = None) -> dict[str, list[BoxMoi]]:
+    """Cổng CUM_LON theo HỌ (§P1): với mỗi đoạn quỹ đạo họ qua `cong_cum_ho` (≥3 hit từ ≥2 video), bơm vào MỖI video của họ box mồi
+    tại thời điểm các hit của video ANH EM (box quỹ đạo đổi về pixel video này). Cụm của video đó vì thế đủ ≥ CUM_LON box ⇒ lõi dò +
+    kiểm từng khung như mọi cụm (box bơm chỉ là mồi, không phải kết luận). Đoạn không qua cổng / video lẻ họ ⇒ không bơm gì ⇒ cụm
+    1–2 box vẫn `cho_nguoi` như cũ. Box bơm `nguon="agy"` (là hit agy thật của video cùng họ; cột nhật ký chỉ nhận agy|tay)."""
+    out: dict[str, list[BoxMoi]] = {v.id: [] for v in videos}
+    for ho in gom_ho(videos, khop_bien):
+        if len(ho) < 2:
+            continue
+        for d in quy_dao_ho(ho):
+            if not cong_cum_ho(d):
+                continue
+            for v in ho:
+                if v.fps <= 0 or v.so_khung <= 0:
+                    continue
+                da_co = {b.khung for b in v.boxes} | {b.khung for b in out[v.id]}
+                for h in d.hits:
+                    k = min(v.so_khung - 1, max(0, round(h.t * v.fps)))
+                    if h.video == v.id or k in da_co:
+                        continue
+                    da_co.add(k)
+                    x0, y0, x1, y1 = h.box
+                    out[v.id].append(BoxMoi(k, round(x0 * v.rong), round(y0 * v.cao),
+                                            max(1, round((x1 - x0) * v.rong)), max(1, round((y1 - y0) * v.cao))))
+    return out

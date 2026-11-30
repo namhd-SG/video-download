@@ -62,6 +62,11 @@ LY_DO_LOI_AGY = {  # câu cố định cho từng mã lỗi (mã lạ ⇒ câu c
     "het_gio": "Máy nhận diện logo xử lý quá lâu (hết giờ) và vẫn lỗi sau hơn 15 phút thử lại.",
 }
 LY_DO_LOI_AGY_CHUNG = "Máy nhận diện logo (agy) vẫn lỗi sau hơn 15 phút thử lại."
+# Gom họ (plan 261130 §P1): pha 2 chờ MỌI video cùng lượt (`job_id`) có kết quả agy rồi mới gộp box cả họ. Trần chờ tính từ lúc video
+# cũ nhất của lượt còn `cho_agy` được gửi (`cho_agy_tu`): quá trần ⇒ chạy với những video đã có kết quả (video về sau không bơm cho
+# video đã chạy). 20 phút: dài hơn 1 lô agy tối đa (900 s) nên lô đang chạy bình thường kịp về, ngắn hơn nhiều HAN_CHO_AGY_GIAY
+# (3 giờ, relay chết) nên một video chậm/lỗi không giữ cả lượt đứng im.
+TRAN_CHO_HO_GIAY = 20 * 60
 TRAN_GIAY_PHA_1 = 180
 CHU_KY_DON_GIAY = 600
 CHU_KY_DON_PHIEN_GIAY = 3600  # thread `tl-don-phien` (nguồn "Tải từ máy"): dọn phiên bỏ dở + file nhập đã dùng
@@ -142,6 +147,7 @@ class ThayLogoWorker:
         self.relay_bind = relay_bind
         self.relay = None
         self._don_luc = 0.0
+        self._bom_ho: dict[int, dict[int, list]] = {}  # job_id -> {id dòng: box bơm từ họ}; tính MỘT lần/lượt, trong RAM (xem _box_bom_ho)
         self._cong, self.nhip_cong = cong, nhip_cong_giay
         self._cong_qua, self._cong_cam, self._cong_thu_luc, self._cong_ly_do = cong is None, False, None, None
         self._cong_loi_lien_tiep = 0
@@ -427,15 +433,74 @@ class ThayLogoWorker:
         else:
             hang_doi.dat(conn, r["id"], "cho_agy", cho_agy_tu=time.time(), duong_dan_goc=str(goc), thong_so=json.dumps(ts))
 
-    def _pha_2(self, conn) -> str:
+    def _doc_agy_dong(self, r):
+        """(thong_so, box agy, cờ màn kết) của một dòng `cho_agy` đã có kết quả — ném nếu hỏng."""
         hoc_mau_agy, _ = _cv()
         from types import SimpleNamespace
+        ts = SimpleNamespace(**json.loads(r["thong_so"]))
+        boxes, man_ket = hoc_mau_agy.doc_ket_qua(ts, self.hop, r["id"])
+        return ts, boxes, man_ket
+
+    def _ho_san_sang(self, conn, r) -> bool:
+        """Lượt của `r` đã đủ kết quả agy để gom họ? Lượt đã gom (có trong cache) ⇒ luôn sẵn sàng. Đang chờ: anh em `cho_agy` chưa có
+        kết quả, hoặc anh em còn `cho` (chưa gửi) — vế sau CHỈ tính khi pha 1 còn gửi thêm được (hàng `cho_agy` < TRAN_CHO_AGY), nếu
+        không sẽ chờ một video không bao giờ được gửi tới hết trần. Quá TRAN_CHO_HO_GIAY thì thôi chờ."""
+        jid = r["job_id"]
+        if jid in self._bom_ho:
+            return True
+        anh_em = [x for x in conn.execute("SELECT id, trang_thai, cho_agy_tu FROM tl_job_video WHERE job_id=? AND id!=?"
+                                          " AND trang_thai IN ('cho','cho_agy')", (jid, r["id"]))]
+        if not anh_em:
+            return True
+        con_gui_duoc = len(hang_doi.danh_sach(conn, "cho_agy")) < TRAN_CHO_AGY
+        thieu = [x for x in anh_em if (x["trang_thai"] == "cho" and con_gui_duoc)
+                 or (x["trang_thai"] == "cho_agy" and self.hop.doc_ket_qua(x["id"]) is None)]
+        if not thieu:
+            return True
+        gui_tu = min([x["cho_agy_tu"] for x in anh_em if x["trang_thai"] == "cho_agy" and x["cho_agy_tu"] is not None]
+                     + ([r["cho_agy_tu"]] if r["cho_agy_tu"] is not None else []), default=None)
+        if gui_tu is not None and time.time() - gui_tu > TRAN_CHO_HO_GIAY:
+            log.warning("thay logo: lượt %s quá %d giây chờ %d video chưa có kết quả agy — gom họ với phần đã có",
+                        jid, TRAN_CHO_HO_GIAY, len(thieu))
+            return True
+        return False
+
+    def _box_bom_ho(self, conn, r) -> list:
+        """Box bơm từ họ cho dòng `r` (`bo_sung_box_ho`, nguon="agy"). Tính MỘT lần cho cả lượt từ mọi dòng `cho_agy` đã có kết quả rồi
+        cache theo `job_id` ⇒ video chạy trước không làm mất hit của nó với video chạy sau (hộp thư dòng xong bị dọn). Cache chỉ trong RAM:
+        khởi động lại giữa chừng ⇒ video còn lại gom từ phần còn `cho_agy` (kém hơn nhưng không sai, tệ nhất = hành vi cũ). Lỗi gom ⇒
+        log + không bơm (không bao giờ làm hỏng video)."""
+        from tiktok_music_downloader.thay_logo.ho_logo import VideoHo, bo_sung_box_ho
+        jid = r["job_id"]
+        if jid not in self._bom_ho:
+            bom: dict[int, list] = {}
+            try:
+                videos = []
+                for x in conn.execute("SELECT * FROM tl_job_video WHERE job_id=? AND trang_thai='cho_agy' ORDER BY id", (jid,)):
+                    if self.hop.doc_ket_qua(x["id"]) is None:
+                        continue
+                    try:
+                        ts, boxes, _ = self._doc_agy_dong(x)
+                    except Exception as e:  # dòng hỏng tự thành `loi` ở lượt của nó; ở đây chỉ bỏ khỏi họ
+                        log.warning("thay logo: video %s bỏ khỏi gom họ (%s): %s", x["id"], type(e).__name__, e)
+                        continue
+                    videos.append(VideoHo(str(x["id"]), float(ts.fps or 0), int(ts.so_khung), tuple(boxes), int(ts.rong), int(ts.cao)))
+                if len(videos) >= 2:
+                    bom = {int(k): v for k, v in bo_sung_box_ho(videos).items() if v}
+            except Exception as e:
+                log.warning("thay logo: gom họ lượt %s lỗi (%s): %s — chạy từng video như cũ", jid, type(e).__name__, e)
+                bom = {}
+            self._bom_ho[jid] = bom
+            if bom:
+                log.info("thay logo: lượt %s gom họ, bơm box cho video %s", jid, {k: len(v) for k, v in bom.items()})
+        return self._bom_ho[jid].get(r["id"], [])
+
+    def _pha_2(self, conn) -> str:
         for r in hang_doi.danh_sach(conn, "cho_agy"):
             try:  # một dòng hỏng (file gốc mất, khung.json thiếu…) không được chặn cả hàng đợi
                 if self.hop.doc_ket_qua(r["id"]) is None:
                     continue
-                ts = SimpleNamespace(**json.loads(r["thong_so"]))
-                boxes, man_ket = hoc_mau_agy.doc_ket_qua(ts, self.hop, r["id"])
+                ts, boxes, man_ket = self._doc_agy_dong(r)
                 if not Path(r["duong_dan_goc"]).is_file() and not khoanh.lay_lai_goc(conn, self.data, r["job_id"], r["nguon"],
                                                                                     Path(r["duong_dan_goc"])):
                     raise FileNotFoundError("mất file gốc trong scratch")
@@ -443,7 +508,12 @@ class ThayLogoWorker:
                 log.warning("thay logo: video %s không chạy pha 2 được (%s): %s", r["id"], type(e).__name__, e)
                 self._ket_thuc(conn, r["id"], "loi", loi_text="Máy không xử lý tiếp được video này.")
                 continue
+            if not self._ho_san_sang(conn, r):
+                continue  # còn video cùng lượt chờ agy ⇒ chờ để gom họ (lượt 1 video / lượt đã đủ ⇒ không chờ: xem _ho_san_sang)
+            boxes = list(boxes) + self._box_bom_ho(conn, r)
             hang_doi.dat(conn, r["id"], "dang_chay")
+            if not conn.execute("SELECT 1 FROM tl_job_video WHERE job_id=? AND trang_thai='cho_agy'", (r["job_id"],)).fetchone():
+                self._bom_ho.pop(r["job_id"], None)  # dòng cuối của lượt đã rời `cho_agy` (boxes đã lấy) ⇒ bỏ cache
             self._chay_con(conn, r, ts, boxes, man_ket)
             return "da_xu_ly"
         return "ranh"
