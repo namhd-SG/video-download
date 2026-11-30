@@ -25,6 +25,9 @@ NGOAI_SUY_TOI_DA_S = 1.5      # box chỉ được giữ/nội suy trong ±giá 
 # Cổng an toàn họ (thay CUM_LON từng video của duong_ong.py)
 HIT_TOI_THIEU_DOAN_HO = 3
 VIDEO_TOI_THIEU_DOAN_HO = 2
+# Box bơm chỉ được nhận khi NỐI vào cụm sẵn có của video: IoU ≥ ngưỡng này với một box sẵn có/đã nhận (= IOU_CUNG_CHO của gom_vet,
+# nên `gom_vet` chắc chắn gộp vào cùng cụm, không đẻ vết 1 box mới). Box không khớp ⇒ bỏ.
+IOU_NOI_VET = 0.30
 
 BoxChuan = tuple[float, float, float, float]  # x0, y0, x1, y1 trong 0–1
 
@@ -164,7 +167,7 @@ def bo_sung_box_ho(videos: Sequence[VideoHo],
                    khop_bien: Callable[[VideoHo, VideoHo], bool] | None = None) -> dict[str, list[BoxMoi]]:
     """Cổng CUM_LON theo HỌ (§P1): với mỗi đoạn quỹ đạo họ qua `cong_cum_ho` (≥3 hit từ ≥2 video), bơm vào MỖI video của họ box mồi
     tại thời điểm các hit của video ANH EM (box quỹ đạo đổi về pixel video này). Cụm của video đó vì thế đủ ≥ CUM_LON box ⇒ lõi dò +
-    kiểm từng khung như mọi cụm (box bơm chỉ là mồi, không phải kết luận). Đoạn không qua cổng / video lẻ họ ⇒ không bơm gì ⇒ cụm
+    kiểm từng khung như mọi cụm (box bơm chỉ là mồi, không phải kết luận). Chỉ bơm box NỐI được vào cụm sẵn có của video (IoU ≥ IOU_NOI_VET với box sẵn có/đã nhận), box lạc chỗ bị bỏ. Đoạn không qua cổng / video lẻ họ ⇒ không bơm gì ⇒ cụm
     1–2 box vẫn `cho_nguoi` như cũ. Box bơm `nguon="agy"` (là hit agy thật của video cùng họ; cột nhật ký chỉ nhận agy|tay)."""
     out: dict[str, list[BoxMoi]] = {v.id: [] for v in videos}
     for ho in gom_ho(videos, khop_bien):
@@ -177,12 +180,18 @@ def bo_sung_box_ho(videos: Sequence[VideoHo],
                 if v.fps <= 0 or v.so_khung <= 0:
                     continue
                 da_co = {b.khung for b in v.boxes} | {b.khung for b in out[v.id]}
+                goc = [_chuan(b, v) for b in v.boxes]  # box sẵn có + box đã nhận: mốc để nối
                 for h in d.hits:
                     k = min(v.so_khung - 1, max(0, round(h.t * v.fps)))
                     if h.video == v.id or k in da_co:
                         continue
-                    da_co.add(k)
                     x0, y0, x1, y1 = h.box
-                    out[v.id].append(BoxMoi(k, round(x0 * v.rong), round(y0 * v.cao),
-                                            max(1, round((x1 - x0) * v.rong)), max(1, round((y1 - y0) * v.cao))))
+                    moi = BoxMoi(k, round(x0 * v.rong), round(y0 * v.cao),
+                                 max(1, round((x1 - x0) * v.rong)), max(1, round((y1 - y0) * v.cao)))
+                    ch = _chuan(moi, v)
+                    if not any(_iou(ch, g) >= IOU_NOI_VET for g in goc):
+                        continue  # không nối được vào cụm nào ⇒ bơm sẽ chỉ đẻ vết 1 box mới bị chặn
+                    da_co.add(k)
+                    goc.append(ch)
+                    out[v.id].append(moi)
     return out

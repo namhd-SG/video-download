@@ -1,3 +1,4 @@
+from dataclasses import replace
 """Lõi thay logo trên clip TỔNG HỢP có ground truth: đường ống chạy đúng, và mỗi lớp an toàn có ĐỘT BIẾN chứng minh nó đang chặn.
 
 Mẫu mỗi test an toàn: (1) có lớp ⇒ không khung nguy hiểm nào được render; (2) gỡ đúng lớp đó bằng monkeypatch ⇒ khung nguy hiểm
@@ -38,12 +39,16 @@ def test_hat_giong_hai_box_van_thanh_vet_dung_cho_nhung_cho_nguoi_duyet():
     """Cụm 1–2 box (trước đây vứt theo MIN_BOX=3) là HẠT GIỐNG: dựng mẫu từ box có, dò các khung còn lại — vết hiện cho người duyệt.
     Nhưng KHÔNG tự render: mẫu 1–2 crop có thể là nền (dán sai chỗ tệ hơn sót, ĐP 14/10)."""
     clip = tao_clip()
-    for khung in ((5, 15), (30,)):
+    lech = replace(clip.box_moi(khung=(15,), nguon="tay")[0], x=clip.hop_that[15][0] + 120)  # box thứ hai lệch hẳn chỗ ⇒ không nhất quán
+    for khung, boxes in (((5, 15), clip.box_moi(khung=(5,), nguon="tay") + [lech]), ((30,), clip.box_moi(khung=(30,), nguon="tay"))):
         # box vẽ tay vẫn được dò đầy đủ (hạt giống agy nhỏ thì bỏ dò, xem test_hat_giong_agy_nho_khong_dung_tim_kiem_day_du)
-        kq = duong_ong.xu_ly_video(clip.nguon, clip.box_moi(khung=khung, nguon="tay"))
-        assert kq.trang_thai == "cho_nguoi" and len(kq.vet) == 1, khung
+        kq = duong_ong.xu_ly_video(clip.nguon, boxes)
+        assert kq.trang_thai == "cho_nguoi" and len(kq.vet) >= 1, khung
+        assert all(not x.khung_render for x in kq.vet)
+        if len(khung) == 2:
+            continue  # 2 box lệch chỗ = 2 cụm 1 box (không nhất quán): chỉ cần chặn, không so sánh vết dò
         v = kq.vet[0]
-        assert v.khung_render == [] and f"{len(khung)} box" in v.ly_do
+        assert f"{len(khung)} box" in v.ly_do
         dinh = [e for e in v.track if "x" in e]
         assert len(dinh) >= 50
         assert max(tam_lech(e, clip.hop_that[e["frame"]]) for e in dinh) <= 3
@@ -509,7 +514,7 @@ def test_hat_giong_agy_nho_khong_dung_tim_kiem_day_du(monkeypatch):
     goi = []
     monkeypatch.setattr(duong_ong, "xu_ly_vet", lambda nguon, cl, *a, **k: goi.append(list(cl)) or duong_ong.KetQuaVet("cho_nguoi", len(cl)))
     monkeypatch.setattr(duong_ong, "gom_vet", lambda boxes, nguon: [list(boxes)])
-    agy = [BoxMoi(0, 10, 10, 40, 20, cum=4), BoxMoi(5, 10, 10, 40, 20, cum=4)]
+    agy = [BoxMoi(0, 10, 10, 40, 20, cum=4), BoxMoi(5, 100, 10, 40, 20, cum=4)]  # 2 box lệch chỗ ⇒ không nhất quán
     kq = duong_ong.xu_ly_video(object(), agy)
     assert goi == [] and kq.trang_thai == "cho_nguoi" and len(kq.vet) == 1
     v = kq.vet[0]
@@ -519,3 +524,23 @@ def test_hat_giong_agy_nho_khong_dung_tim_kiem_day_du(monkeypatch):
     duong_ong.xu_ly_video(object(), tay)
     assert len(goi) == 1
 
+
+
+def test_hat_giong_nho_hai_box_nhat_quan_thi_khong_con_la_hat_giong_nho():
+    """Ngưỡng cum_lon hạ 3→2 CHỈ khi 2 box nhất quán vị trí (IoU ≥ IOU_CUM_2_BOX_NHAT_QUAN); 1 box, 2 box lệch vẫn cần người."""
+    a = BoxMoi(0, 10, 10, 40, 20)
+    chat = duong_ong.IOU_CUM_2_BOX_NHAT_QUAN
+    assert duong_ong._hat_giong_nho([a]) is True
+    assert duong_ong._hat_giong_nho([a, replace(a, khung=5, x=12)]) is False  # IoU ~0,9
+    assert duong_ong._hat_giong_nho([a, replace(a, khung=5, x=40)]) is True  # IoU 0,14 < ngưỡng
+    assert chat == 0.5
+    assert duong_ong._hat_giong_nho([a, replace(a, khung=5), replace(a, khung=9, x=300)]) is False  # ≥ CUM_LON không đổi
+
+
+def test_hai_box_nhat_quan_agy_duoc_tu_render_con_hai_box_lech_thi_cho_nguoi():
+    clip = tao_clip()
+    kq = duong_ong.xu_ly_video(clip.nguon, clip.box_moi(khung=(5, 15)))
+    assert kq.trang_thai == "render" and kq.vet[0].khung_render
+    lech = replace(clip.box_moi(khung=(15,))[0], x=clip.hop_that[15][0] + 120)
+    kq = duong_ong.xu_ly_video(clip.nguon, clip.box_moi(khung=(5,)) + [lech])
+    assert kq.trang_thai == "cho_nguoi" and not any(v.trang_thai == "render" for v in kq.vet)

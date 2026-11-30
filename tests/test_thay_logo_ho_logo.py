@@ -158,3 +158,15 @@ def test_bo_sung_box_ho_doi_toa_do_theo_co_video_va_fps():
     them = bo_sung_box_ho([a, b])
     assert {(x.khung, x.x, x.y, x.w, x.h) for x in them["b"]} == {
         (72, 50, 50, 50, 50), (192, 300, 100, 50, 50)}
+
+
+def test_bo_sung_box_ho_chi_bom_box_noi_duoc_vao_cum_san_co():
+    # họ v1,v2,v3; đoạn C (≥3 hit, ≥2 video) qua cổng nhưng v2 KHÔNG có box nào ở C ⇒ box C bơm vào v2 sẽ thành vết 1 box mới ⇒ bỏ.
+    # v3 có box C sẵn ⇒ nhận box C (nối vào cụm C của nó). Đoạn A: v2 có sẵn ⇒ vẫn nhận.
+    v1 = vid("v1", [LICH[0], LICH[1], LICH[2], LICH[3], (9.0, CHO_C), (9.4, CHO_C)])
+    v2 = vid("v2", [(2.2, CHO_A), (6.2, CHO_B)])
+    v3 = vid("v3", [(2.1, CHO_A), (6.1, CHO_B), (9.2, CHO_C)])
+    them = bo_sung_box_ho([v1, v2, v3])
+    assert not any((b.x, b.y) == CHO_C[:2] for b in them["v2"])
+    assert any((b.x, b.y) == CHO_A[:2] for b in them["v2"])
+    assert any((b.x, b.y) == CHO_C[:2] for b in them["v3"])

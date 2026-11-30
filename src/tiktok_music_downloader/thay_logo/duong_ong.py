@@ -37,6 +37,10 @@ SO_VONG_TU_HOC = 1
 BUOC_TU_HOC = 4  # lượt tự học mẫu dò mỗi 4 khung (rẻ 4×); lượt cuối dò đủ mọi khung
 # Bằng chứng để một cụm thành vết: số khung dò được NGOÀI các khung mồi (±2). Cụm ≥3 box đã có bằng chứng từ chính các box.
 BANG_CHUNG_CUM_NHO, BANG_CHUNG_CUM_LON, CUM_LON = 5, 2, 3
+# Cụm đúng 2 box vẫn được coi là "đủ box" (không bắt cho_nguoi chỉ vì < CUM_LON) khi hai box NHẤT QUÁN vị trí: IoU ≥ ngưỡng này.
+# 0,5 = cùng ngưỡng "cùng chỗ" của _so_box_tinh/_box_duoc_phu (tâm lệch ≲ 1/4 cạnh). Cụm 1 box, hoặc 2 box lệch nhau (logo nhảy bậc,
+# box nền) vẫn cần người. Cổng sau (bằng chứng, tách nền, nhảy loạn) giữ nguyên mức chặt của cụm nhỏ nên nới ngưỡng không tự dán bừa.
+IOU_CUM_2_BOX_NHAT_QUAN = 0.5
 BOX_TOI_THIEU_HAT_GIONG = 1  # cụm có ít box hơn mức này thì không dò (1 = mọi cụm, kể cả 1 box, là hạt giống được dò)
 NEO_KHUNG = 3  # dò quanh box mồi của logo có thể trôi: ±3 khung
 TI_LE_NHAY_LOAN = 0.05  # quá 5% cặp khung dò liền nhau là bước NHẢY (> TOC_DO_NHAY px/khung) ⇒ vết nhảy loạn giữa các chỗ giống nhau, không phải một watermark
@@ -301,6 +305,13 @@ def _box_duoc_phu(v: KetQuaVet, b: BoxMoi) -> bool:
                and abs(by[f]["y"] + by[f]["h"] / 2 - (b.y + b.h / 2)) <= 0.5 * max(b.w, b.h) for f in (b.khung - 1, b.khung, b.khung + 1))
 
 
+def _hat_giong_nho(cl: list[BoxMoi]) -> bool:
+    """Cụm quá ít box để tự render: < CUM_LON, trừ cụm đúng 2 box nhất quán vị trí (IoU ≥ IOU_CUM_2_BOX_NHAT_QUAN)."""
+    if len(cl) >= CUM_LON:
+        return False
+    return not (len(cl) == 2 and _iou_box(cl[0], cl[1]) >= IOU_CUM_2_BOX_NHAT_QUAN)
+
+
 def _vet_da_giai_thich(vet: list[KetQuaVet], cum: list[BoxMoi]) -> KetQuaVet | None:
     """Vết đã render mà phủ ĐỦ mọi box của cụm ⇒ cụm chỉ là bản nhắc lại cùng một watermark (agy gán số cụm/cỡ khác nhau ở các
     khung khác nhau): không dò lại, không đếm là vết riêng."""
@@ -337,7 +348,7 @@ def _xu_ly_cac_cum(nguon: NguonKhung, cum: list[list[BoxMoi]], vet: list[KetQuaV
             trung.box_cum += len(cl)
             trung.thong_tin["cum_gop"] = trung.thong_tin.get("cum_gop", 0) + 1
             continue
-        if tu_render and len(cl) < CUM_LON and not any(b.nguon == "tay" for b in cl):
+        if tu_render and _hat_giong_nho(cl) and not any(b.nguon == "tay" for b in cl):
             # hạt giống nhỏ không bao giờ tự render ở vòng một (xem dưới): khỏi dò cả video để rồi bỏ — đỡ vết/ảnh rác
             vet.append(KetQuaVet("cho_nguoi", len(cl), nhan=_ten_cum(cl), ly_do=LY_DO_HAT_GIONG_NHO.format(n=len(cl))))
             continue
@@ -346,7 +357,7 @@ def _xu_ly_cac_cum(nguon: NguonKhung, cum: list[list[BoxMoi]], vet: list[KetQuaV
         v = xu_ly_vet(nguon, cl, ai, moi_box) if ai else xu_ly_vet(nguon, cl, moi_box=moi_box)
         if v.trang_thai == "render" and not tu_render:
             v.trang_thai, v.khung_render, v.ly_do = "cho_nguoi", [], LY_DO_VONG_HAI
-        elif v.trang_thai == "render" and len(cl) < CUM_LON:
+        elif v.trang_thai == "render" and _hat_giong_nho(cl):
             v.trang_thai, v.khung_render, v.ly_do = "cho_nguoi", [], LY_DO_HAT_GIONG_NHO.format(n=len(cl))
         vet.append(v)
         if v.trang_thai == "render":
