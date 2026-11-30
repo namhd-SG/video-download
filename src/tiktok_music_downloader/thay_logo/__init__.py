@@ -10,6 +10,8 @@ Hai công tắc agy RIÊNG, đều mặc định TẮT ở giai đoạn này:
 - `AGY_HOC_MAU` — agy định vị thưa mỗi video để lấy box mồi (đường chính khi tính năng bật; kéo khung tay là đường lui).
 - `AGY_BU` — agy bù đoạn C trượt; user quyết sau pilot.
 """
+from __future__ import annotations  # ca-n chạy relay dự phòng bằng /usr/bin/python3 3.9: `str | None` ở chú thích phải lười
+
 import os
 
 AGY_HOC_MAU = os.environ.get("THAY_LOGO_AGY_HOC_MAU") == "1"
