@@ -22,6 +22,7 @@ CONG_RELAY_MINI=7871                           # listener relay của mini (ch�
 DICH_MA="thay-logo-relay-du-phong"             # ~/thay-logo-relay-du-phong/src trên ca-n
 DICH_CFG=".config/thay-logo-relay-du-phong"    # env (600) + run-relay.sh
 ENV_CHINH="$HOME/.config/thay-logo-relay/env"  # cấu hình relay CHÍNH trên máy dev — nguồn token
+PLIST_CHINH="$HOME/Library/LaunchAgents/com.astronex.thay-logo-relay.plist"  # plist relay CHÍNH — model thường đặt ở đây (EnvironmentVariables)
 TEP_MA=(src/tiktok_music_downloader/__init__.py src/tiktok_music_downloader/thay_logo/__init__.py
         src/tiktok_music_downloader/thay_logo/hop_thu.py src/tiktok_music_downloader/thay_logo/relay_may_dev.py)
 
@@ -76,6 +77,16 @@ kiem_dang_chay() {
   echo "   relay đang chạy: pid $pid"
 }
 
+# Model agy relay CHÍNH đang dùng: env của relay chính trước, không có thì EnvironmentVariables của plist relay chính. Dự phòng
+# PHẢI chạy cùng model với relay chính — thiếu biến thì relay_may_dev rơi về model mặc định trong mã (gemini-3.8-flash-low, bị gỡ
+# 30/11/2026): 30/11 dự phòng ca-n đã chạy flash-low trong khi relay chính là neon-low vì model chỉ nằm trong plist. Rỗng ⇒ in rỗng.
+model_chinh() {
+  local m
+  m="$(grep -E '^THAY_LOGO_AGY_MODEL=' "$ENV_CHINH" 2>/dev/null | tail -1 | cut -d= -f2-)"
+  [ -n "$m" ] || m="$(plutil -extract EnvironmentVariables.THAY_LOGO_AGY_MODEL raw -o - "$PLIST_CHINH" 2>/dev/null || true)"
+  printf '%s' "$m"
+}
+
 # Test source tệp này để gọi các hàm trên với ssh giả — dừng ở đây, không chạy phần cài/gỡ.
 if [[ "${BASH_SOURCE[0]}" != "$0" ]]; then return 0; fi
 
@@ -113,6 +124,9 @@ echo "   HEAD $SHA"
 
 say "2. Kiểm token relay trên máy dev (không in giá trị)"
 grep -q '^THAY_LOGO_RELAY_TOKEN=' "$ENV_CHINH" || { echo "DỪNG: $ENV_CHINH không có THAY_LOGO_RELAY_TOKEN." >&2; exit 2; }
+MODEL="$(model_chinh)"
+[[ "$MODEL" =~ ^[A-Za-z0-9._-]+$ ]] || { echo "DỪNG: không đọc được THAY_LOGO_AGY_MODEL của relay chính (env hoặc plist) — dự phòng sẽ rơi về model mặc định." >&2; exit 2; }
+echo "   model agy relay chính: $MODEL"
 echo "   có THAY_LOGO_RELAY_TOKEN (độ dài $(grep '^THAY_LOGO_RELAY_TOKEN=' "$ENV_CHINH" | cut -d= -f2- | tr -d '\n' | wc -c | tr -d ' ') ký tự)"
 
 say "3. Kiểm ca-n: agy + python3"
@@ -124,7 +138,7 @@ echo "   label hàng xóm TRƯỚC: $(echo "$truoc" | tr '\n' ' ')"
 if [ "$CHE_DO" = "kho" ]; then
   say "THỬ KHÔ — sẽ làm khi chạy --yes:"
   echo "   - rsync ${#TEP_MA[@]} tệp mã (chỉ thư viện chuẩn) → $HOST:~/$DICH_MA/ ; ghi ~/$DICH_MA/.sha = $SHA"
-  echo "   - ghi ~/$DICH_CFG/env (chmod 600: THAY_LOGO_RELAY_TOKEN [+ THAY_LOGO_AGY_MODEL nếu relay chính có]) + run-relay.sh"
+  echo "   - ghi ~/$DICH_CFG/env (chmod 600: THAY_LOGO_RELAY_TOKEN + THAY_LOGO_AGY_MODEL=$MODEL của relay chính) + run-relay.sh"
   echo "   - ghi ~/Library/LaunchAgents/$LABEL.plist (RunAtLoad, KeepAlive) rồi bootout(nếu có)+bootstrap gui/<uid>"
   echo "   - relay gọi mini: $MINI_URL"
   echo "   - nghiệm thu: launchctl print state=running + pid, log MỚI (sau mốc) có 'DỰ PHÒNG', hàng xóm không đổi"
@@ -136,7 +150,7 @@ rsync -a --relative -e "ssh ${SSH_OPTS[*]}" "${TEP_MA[@]}" "$HOST:$DICH_MA/"
 ssh_ca "printf '%s\n' '$SHA' > ~/$DICH_MA/.sha"
 
 say "5. Cấu hình (token qua stdin, không in)"
-grep -E '^(THAY_LOGO_RELAY_TOKEN|THAY_LOGO_AGY_MODEL)=' "$ENV_CHINH" |
+{ grep -E '^THAY_LOGO_RELAY_TOKEN=' "$ENV_CHINH"; printf 'THAY_LOGO_AGY_MODEL=%s\n' "$MODEL"; } |
   ssh_ca "mkdir -p ~/$DICH_CFG && umask 077 && cat > ~/$DICH_CFG/env && chmod 600 ~/$DICH_CFG/env"
 ssh_ca "cat > ~/$DICH_CFG/run-relay.sh" <<EOF
 #!/bin/bash

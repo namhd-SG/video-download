@@ -189,12 +189,23 @@ def _repo_sach(tmp_path: Path) -> Path:
     return rp
 
 
-def _cai(san, tmp_path, log_khi_chay: str) -> tuple[subprocess.CompletedProcess, Path, str]:
+def _plist_chinh(nha: Path, model: str) -> None:
+    """plist relay CHÍNH trên máy dev, model ở EnvironmentVariables (như ĐP đặt 30/11)."""
+    p = nha / "Library" / "LaunchAgents" / "com.astronex.thay-logo-relay.plist"
+    p.write_text('<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>EnvironmentVariables</key><dict>'
+                 f'<key>THAY_LOGO_AGY_MODEL</key><string>{model}</string></dict></dict></plist>\n', encoding="utf-8")
+
+
+def _cai(san, tmp_path, log_khi_chay: str, model_env: str | None = None,
+         model_plist: str | None = "gemini-4-neon-low") -> tuple[subprocess.CompletedProcess, Path, str]:
     nha, env = san
     token = "t" * 40
     cfg = nha / ".config" / "thay-logo-relay"
     cfg.mkdir(parents=True)
-    (cfg / "env").write_text(f"THAY_LOGO_RELAY_TOKEN={token}\nKHAC=1\n", encoding="utf-8")
+    (cfg / "env").write_text(f"THAY_LOGO_RELAY_TOKEN={token}\nKHAC=1\n"
+                             + (f"THAY_LOGO_AGY_MODEL={model_env}\n" if model_env else ""), encoding="utf-8")
+    if model_plist:
+        _plist_chinh(nha, model_plist)
     agy = nha / ".local" / "bin" / "agy"
     agy.parent.mkdir(parents=True)
     agy.write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
@@ -217,7 +228,8 @@ def test_cai_that_tron_duong_yes(san, tmp_path):
     assert "OK: relay dự phòng chạy" in r.stdout
     envf = nha / ".config" / "thay-logo-relay-du-phong" / "env"
     assert oct(envf.stat().st_mode & 0o777) == "0o600"
-    assert envf.read_text(encoding="utf-8").splitlines() == ["THAY_LOGO_RELAY_TOKEN=" + "t" * 40]
+    assert envf.read_text(encoding="utf-8").splitlines() == ["THAY_LOGO_RELAY_TOKEN=" + "t" * 40,
+                                                             "THAY_LOGO_AGY_MODEL=gemini-4-neon-low"]
     run = nha / ".config" / "thay-logo-relay-du-phong" / "run-relay.sh"
     assert subprocess.run(["/bin/bash", "-n", str(run)]).returncode == 0
     ip = _ham(san[1], "mini_ip").stdout
@@ -246,3 +258,18 @@ def test_dia_chi_mini_lay_tu_bang_may_dich(san):
                           capture_output=True, text=True, env={"PATH": "/usr/bin:/bin"}).stdout
     assert bang and _ham(env, "mini_ip").stdout == bang
     assert _ham({**env, "VIDEODL_MINI_HOST": "svc@100.64.0.9"}, "mini_ip").stdout == "100.64.0.9"
+
+
+def test_model_env_relay_chinh_thang_plist(san, tmp_path):
+    r, nha, _ = _cai(san, tmp_path, "INFO chạy ở chế độ DỰ PHÒNG\n", model_env="gemini-4-carbon-low")
+    assert r.returncode == 0, (r.stdout, r.stderr)
+    envf = nha / ".config" / "thay-logo-relay-du-phong" / "env"
+    assert "THAY_LOGO_AGY_MODEL=gemini-4-carbon-low" in envf.read_text(encoding="utf-8").splitlines()
+
+
+def test_khong_co_model_relay_chinh_thi_dung_truoc_khi_cai(san, tmp_path):
+    """Không model ở env lẫn plist ⇒ DỪNG ở bước 2 (dự phòng không được lặng lẽ chạy model mặc định sắp bị gỡ), chưa đẩy gì sang ca-n."""
+    r, nha, argv = _cai(san, tmp_path, "INFO chạy ở chế độ DỰ PHÒNG\n", model_plist=None)
+    assert r.returncode == 2 and "THAY_LOGO_AGY_MODEL" in r.stderr, (r.returncode, r.stdout, r.stderr)
+    assert not (nha / ".config" / "thay-logo-relay-du-phong" / "env").exists()
+    assert "--relative" not in argv  # rsync giả ghi đối số vào SSH_LOG ⇒ chưa đẩy mã
