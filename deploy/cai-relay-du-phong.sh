@@ -137,7 +137,7 @@ echo "   label hàng xóm TRƯỚC: $(echo "$truoc" | tr '\n' ' ')"
 
 if [ "$CHE_DO" = "kho" ]; then
   say "THỬ KHÔ — sẽ làm khi chạy --yes:"
-  echo "   - rsync ${#TEP_MA[@]} tệp mã (chỉ thư viện chuẩn) → $HOST:~/$DICH_MA/ ; ghi ~/$DICH_MA/.sha = $SHA"
+  echo "   - rsync ${#TEP_MA[@]} tệp mã (chỉ thư viện chuẩn) → $HOST:~/$DICH_MA.moi/, thử import bằng python3 của ca-n, đạt mới thay ~/$DICH_MA/ ; ghi ~/$DICH_MA/.sha = $SHA"
   echo "   - ghi ~/$DICH_CFG/env (chmod 600: THAY_LOGO_RELAY_TOKEN + THAY_LOGO_AGY_MODEL=$MODEL của relay chính) + run-relay.sh"
   echo "   - ghi ~/Library/LaunchAgents/$LABEL.plist (RunAtLoad, KeepAlive) rồi bootout(nếu có)+bootstrap gui/<uid>"
   echo "   - relay gọi mini: $MINI_URL"
@@ -145,8 +145,16 @@ if [ "$CHE_DO" = "kho" ]; then
   exit 0
 fi
 
-say "4. Đẩy mã"
-rsync -a --relative -e "ssh ${SSH_OPTS[*]}" "${TEP_MA[@]}" "$HOST:$DICH_MA/"
+say "4. Đẩy mã (vào thư mục tạm) + thử import trên ca-n TRƯỚC khi thay mã đang chạy"
+# Đẩy vào ~/$DICH_MA.moi rồi import thử bằng ĐÚNG python3 mà run-relay.sh sẽ chọn. 30/11: ca-n /usr/bin/python3 = 3.9, mã mới dùng
+# `str | None` ⇒ TypeError lúc import ⇒ dự phòng crash-loop sau bootstrap. Import trượt ⇒ DỪNG, mã cũ (đang chạy) giữ nguyên.
+ssh_ca "rm -rf ~/$DICH_MA.moi"
+rsync -a --relative -e "ssh ${SSH_OPTS[*]}" "${TEP_MA[@]}" "$HOST:$DICH_MA.moi/"
+ssh_ca "PY=\$(for p in /opt/homebrew/bin/python3 /usr/local/bin/python3 /usr/bin/python3; do [ -x \"\$p\" ] && { echo \"\$p\"; break; }; done)
+        echo \"   thử import bằng \$PY (\$(\"\$PY\" --version 2>&1))\"
+        PYTHONPATH=~/$DICH_MA.moi/src \"\$PY\" -c 'import tiktok_music_downloader.thay_logo.relay_may_dev'" ||
+  { echo "DỪNG: mã mới không import được trên ca-n — chưa thay mã đang chạy." >&2; ssh_ca "rm -rf ~/$DICH_MA.moi" || true; exit 3; }
+ssh_ca "rm -rf ~/$DICH_MA.cu; if test -e ~/$DICH_MA; then mv ~/$DICH_MA ~/$DICH_MA.cu; fi; mv ~/$DICH_MA.moi ~/$DICH_MA && rm -rf ~/$DICH_MA.cu"
 ssh_ca "printf '%s\n' '$SHA' > ~/$DICH_MA/.sha"
 
 say "5. Cấu hình (token qua stdin, không in)"

@@ -171,7 +171,7 @@ def test_nghiem_thu_truot_khi_relay_song_ma_mini_tu_choi(san):
     assert r.returncode == 4 and "HTTP 401" in r.stderr, (r.returncode, r.stderr)
 
 
-def _repo_sach(tmp_path: Path) -> Path:
+def _repo_sach(tmp_path: Path, hong_import: bool = False) -> Path:
     """Repo git TỐI THIỂU chỉ chứa các tệp script cần (bản ĐANG SỬA), cây sạch và HEAD 'có trên origin' (bước 1 đòi vậy).
     Không clone cả repo: tệp LFS lớn (assets/ffmpeg-static) + HOME giả không có filter lfs ⇒ `git status` thỉnh thoảng báo bẩn (racy)."""
     rp = tmp_path / "repo"
@@ -181,6 +181,9 @@ def _repo_sach(tmp_path: Path) -> Path:
     for t in tep:
         (rp / t).parent.mkdir(parents=True, exist_ok=True)
         (rp / t).write_bytes((REPO / t).read_bytes())
+    if hong_import:  # mã import trượt trên python của ca-n (như `str | None` trên 3.9 ngày 30/11)
+        f = rp / "src/tiktok_music_downloader/thay_logo/__init__.py"
+        f.write_text(f.read_text(encoding="utf-8") + "\nraise TypeError('gia lap import truot')\n", encoding="utf-8")
     g = ["git", "-C", str(rp), "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false"]
     subprocess.run(["git", "init", "-q", str(rp)], check=True)
     subprocess.run(g + ["add", *tep], check=True)
@@ -197,7 +200,7 @@ def _plist_chinh(nha: Path, model: str) -> None:
 
 
 def _cai(san, tmp_path, log_khi_chay: str, model_env: str | None = None,
-         model_plist: str | None = "gemini-4-neon-low") -> tuple[subprocess.CompletedProcess, Path, str]:
+         model_plist: str | None = "gemini-4-neon-low", hong_import: bool = False) -> tuple[subprocess.CompletedProcess, Path, str]:
     nha, env = san
     token = "t" * 40
     cfg = nha / ".config" / "thay-logo-relay"
@@ -210,7 +213,7 @@ def _cai(san, tmp_path, log_khi_chay: str, model_env: str | None = None,
     agy.parent.mkdir(parents=True)
     agy.write_text("#!/bin/bash\nexit 0\n", encoding="utf-8")
     agy.chmod(0o755)
-    rp = _repo_sach(tmp_path)
+    rp = _repo_sach(tmp_path, hong_import)
     ssh_log = tmp_path / "ssh.log"
     env2 = {**env, "SSH_LOG": str(ssh_log), "GIA_LOG_KHI_CHAY": log_khi_chay, "GIA_LABEL_OUT": _label_out("running", "4242")}
     r = subprocess.run(["/bin/bash", str(rp / "deploy" / "cai-relay-du-phong.sh"), "--yes"], cwd=rp, env=env2,
@@ -273,3 +276,26 @@ def test_khong_co_model_relay_chinh_thi_dung_truoc_khi_cai(san, tmp_path):
     assert r.returncode == 2 and "THAY_LOGO_AGY_MODEL" in r.stderr, (r.returncode, r.stdout, r.stderr)
     assert not (nha / ".config" / "thay-logo-relay-du-phong" / "env").exists()
     assert "--relative" not in argv  # rsync giả ghi đối số vào SSH_LOG ⇒ chưa đẩy mã
+
+
+def test_ma_khong_import_duoc_tren_ca_n_thi_dung_giu_ma_cu(san, tmp_path):
+    """Import thử trượt ⇒ DỪNG (3) trước khi thay mã đang chạy / ghi plist / bootstrap; thư mục mã cũ còn nguyên, không sót .moi."""
+    nha = san[0]
+    cu = nha / "thay-logo-relay-du-phong" / "src" / "tiktok_music_downloader" / "thay_logo"
+    cu.mkdir(parents=True)
+    (cu / "relay_may_dev.py").write_text("# ma cu dang chay\n", encoding="utf-8")
+    r, nha, _ = _cai(san, tmp_path, "INFO chạy ở chế độ DỰ PHÒNG\n", hong_import=True)
+    assert r.returncode == 3 and "không import được" in r.stderr, (r.returncode, r.stdout, r.stderr)
+    assert (cu / "relay_may_dev.py").read_text(encoding="utf-8") == "# ma cu dang chay\n"
+    assert not (nha / "thay-logo-relay-du-phong.moi").exists()
+    assert not (nha / "Library" / "LaunchAgents" / f"{LABEL}.plist").exists()
+    assert not (nha / ".nap").exists()
+
+
+@pytest.mark.skipif(not Path("/usr/bin/python3").exists(), reason="không có /usr/bin/python3 (3.9 hệ thống macOS)")
+def test_ma_relay_import_duoc_bang_python_he_thong_3_9():
+    """ca-n chạy dự phòng bằng /usr/bin/python3 3.9 — mọi tệp mã relay đẩy sang phải import được ở đó (không cú pháp 3.10+ lúc chạy)."""
+    r = subprocess.run(["/usr/bin/python3", "-I", "-c", "import sys; sys.path.insert(0, sys.argv[1]); "
+                        "import tiktok_music_downloader.thay_logo.relay_may_dev, tiktok_music_downloader.thay_logo.hop_thu",
+                        str(REPO / "src")], capture_output=True, text=True, timeout=60)
+    assert r.returncode == 0, r.stderr
