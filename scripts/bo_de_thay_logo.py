@@ -17,6 +17,7 @@ Luật lên (mã thoát):
   rc 0 = được đề xuất lên (vẫn qua agy + ĐP). rc 3 = lượt chạy thiếu/hỏng (hạ tầng, không phải kết luận về mã).
 
     python scripts/bo_de_thay_logo.py so <thư mục mốc> <thư mục nhánh> [--soi soi.json] [--ra <thư mục báo cáo>]
+    python scripts/bo_de_thay_logo.py ref <ref.json> --ket-qua <thư mục lượt> [--ra <thư mục>] [--xac-nhan f.json]   (AC1/AC2/AC6; xem bo_de_thay_logo_ref.py)
 """
 from __future__ import annotations
 
@@ -219,6 +220,20 @@ def chia_giu_kin(don_vi: list[dict], so_giu_kin: int, hat: int) -> list[int]:
     return sorted(chon)
 
 
+def main_ref(a) -> int:
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import bo_de_thay_logo_ref as ref
+    try:
+        bc = ref.chay_ref(a.ref_json, a.ket_qua, a.ra, a.xac_nhan)
+    except ref.RefLoi as e:
+        print(f"REF HỎNG: {e}", file=sys.stderr)
+        return 3
+    print(ref.bang_ref(bc))
+    if a.ra:
+        (a.ra / "bao-cao-ref.json").write_text(json.dumps(bc, ensure_ascii=False, indent=1))
+    return 0
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     sp = ap.add_subparsers(dest="lenh", required=True)
@@ -227,7 +242,14 @@ def main(argv=None) -> int:
     s.add_argument("nhanh", type=Path)
     s.add_argument("--soi", type=Path)
     s.add_argument("--ra", type=Path)
+    r = sp.add_parser("ref")
+    r.add_argument("ref_json", type=Path)
+    r.add_argument("--ket-qua", type=Path, required=True)
+    r.add_argument("--ra", type=Path)
+    r.add_argument("--xac-nhan", type=Path)
     a = ap.parse_args(argv)
+    if a.lenh == "ref":
+        return main_ref(a)
     bo_de = json.loads(BO_DE.read_text())
     nhan = json.loads(KHUNG_VANG.read_text())["nhan"]
     ds = [x["v"] for x in bo_de["video"]]
