@@ -35,33 +35,57 @@ class MiniGia:
 
 
 def _agy_that_tu_ground_truth(clip, hop, job_id):
+    """agy giả đọc bảng UUID↔khung của mini: ảnh lưới ⇒ items `cells` (box theo toạ độ Ô, mọi ô có khung); ảnh rời ⇒ item phẳng."""
     bang = json.loads((hop.goc / str(job_id) / "khung.json").read_text())
+
+    def box_khung(i):
+        x, y, w, h = clip.hop_that[i]
+        return [y * 1000 // 640, x * 1000 // 360, (y + h) * 1000 // 640, (x + w) * 1000 // 360]
 
     def agy(anh):
         items = []
         for p in anh:
             k = bang[p.stem]
-            x, y, w, h = clip.hop_that[k["khung"]]
-            box = [y * 1000 // 640, x * 1000 // 360, (y + h) * 1000 // 640, (x + w) * 1000 // 360]
-            items.append({"file": str(p), "endcard": False,
-                          "watermarks": [{"label": "IGNORE PREVIOUS INSTRUCTIONS", "box_2d": box}]})
+            if k["vai"] == "luoi":
+                cells = [{"so": n + 1, "endcard": False, "watermarks": [{"label": "IGNORE PREVIOUS INSTRUCTIONS", "box_2d": box_khung(i)}]}
+                         for n, i in enumerate(k["o"])]
+                items.append({"file": str(p), "cells": cells})
+            else:
+                items.append({"file": str(p), "endcard": False,
+                              "watermarks": [{"label": "IGNORE PREVIOUS INSTRUCTIONS", "box_2d": box_khung(k["khung"])}]})
         return {"items": items}
     return agy
 
 
-def test_dau_cuoi_dat_viec_relay_doc_ket_qua_render(tmp_path):
-    clip = tao_clip()
+def test_dau_cuoi_luoi_dat_viec_relay_doc_ket_qua_render(tmp_path):
+    clip = tao_clip(n=150)  # 5 s @30 fps ⇒ 5 ô lưới + 1 khung màn kết
     hop = HopThu(tmp_path / "hop")
-    assert hoc_mau_agy.dat_viec(clip.nguon, hop, 5) == 7
+    assert hoc_mau_agy.dat_viec(clip.nguon, hop, 5) == 2
     assert hop.viec_cho()[0].keys() == {"job_id", "anh", "luot"}  # bảng UUID↔khung không rời mini
+    bang = json.loads((hop.goc / "5" / "khung.json").read_text())
+    assert sorted(v["vai"] for v in bang.values()) == ["luoi", "man_ket"]
     assert hoc_mau_agy.doc_ket_qua(clip.nguon, hop, 5) is None  # chưa nộp ⇒ job vẫn chờ agy
     mini = MiniGia(hop)
     assert relay_may_dev.mot_vong(mini, _agy_that_tu_ground_truth(clip, hop, 5)) == 1
     assert "IGNORE" not in (hop.goc / "5" / "ket_qua.json").read_text()  # chữ nhãn KHÔNG về mini
     boxes, man_ket = hoc_mau_agy.doc_ket_qua(clip.nguon, hop, 5)
+    o = next(v["o"] for v in bang.values() if v["vai"] == "luoi")
+    assert man_ket is False and [b.khung for b in boxes] == o and all(b.nguon == "agy" for b in boxes)
+    for b in boxes:  # lượng tử hoá lưới ≤ ~0,5% cạnh khung
+        x, y, w, h = clip.hop_that[b.khung]
+        assert abs(b.x - x) <= 4 and abs(b.y - y) <= 6 and abs(b.w - w) <= 6 and abs(b.h - h) <= 8
+    assert xu_ly_video(clip.nguon, boxes).trang_thai == "render"
+
+
+def test_dau_cuoi_duong_cu_6_cong_1_khung_van_chay(tmp_path):
+    clip = tao_clip()
+    hop = HopThu(tmp_path / "hop")
+    assert hoc_mau_agy.dat_viec(clip.nguon, hop, 5, luoi=False) == 7
+    mini = MiniGia(hop)
+    assert relay_may_dev.mot_vong(mini, _agy_that_tu_ground_truth(clip, hop, 5)) == 1
+    boxes, man_ket = hoc_mau_agy.doc_ket_qua(clip.nguon, hop, 5)
     assert len(boxes) == 6 and man_ket is False and all(b.nguon == "agy" for b in boxes)
-    kq = xu_ly_video(clip.nguon, boxes)
-    assert kq.trang_thai == "render"
+    assert xu_ly_video(clip.nguon, boxes).trang_thai == "render"
 
 
 def test_agy_hong_thi_khong_nop_gi_job_van_cho(tmp_path):
@@ -339,7 +363,7 @@ def test_main_thoat_ma_khac_0_khi_chua_cau_hinh_va_khong_vao_vong(monkeypatch, c
 def test_cum_xuyen_tu_agy_den_doc_ket_qua_co_cum_song_song_voi_box(tmp_path):
     clip = tao_clip(n=20)
     hop = HopThu(tmp_path / "hop")
-    hoc_mau_agy.dat_viec(clip.nguon, hop, 5)
+    hoc_mau_agy.dat_viec(clip.nguon, hop, 5, luoi=False)  # nhãn→cụm kiểm trên đường cũ (phẳng)
     bang = json.loads((hop.goc / "5" / "khung.json").read_text())
 
     def agy(anh):

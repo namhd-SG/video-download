@@ -24,10 +24,10 @@ pytestmark = pytest.mark.skipif(FFMPEG is None, reason="không tìm thấy ffmpe
 @pytest.fixture(scope="module")
 def clip_file(tmp_path_factory):
     d = tmp_path_factory.mktemp("w")
-    clip = tao_clip(n=40)
+    clip = tao_clip(n=120)  # 4 s ⇒ lưới 4 ô ≥ CUM_LON (clip 40 khung chỉ ra 2 ô)
     p = d / "goc.mp4"
     out = cv2.VideoWriter(str(p), cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (360, 640))
-    for i in range(40):
+    for i in range(120):
         out.write(cv2.cvtColor(clip.nguon.doc(i), cv2.COLOR_GRAY2BGR))
     out.release()
     return clip, p
@@ -70,10 +70,16 @@ def _agy_tu_ground_truth(clip, hop, *job_vids):
 
     def agy(anh):
         items = []
+        def wm(i):
+            x, y, w, h = clip.hop_that[i]
+            return {"label": "x", "box_2d": [y * 1000 // 640, x * 1000 // 360, (y + h) * 1000 // 640, (x + w) * 1000 // 360]}
         for p in anh:
-            x, y, w, h = clip.hop_that[bang[p.stem]["khung"]]
-            items.append({"file": str(p), "endcard": False, "watermarks": [
-                {"label": "x", "box_2d": [y * 1000 // 640, x * 1000 // 360, (y + h) * 1000 // 640, (x + w) * 1000 // 360]}]})
+            k = bang[p.stem]
+            if k["vai"] == "luoi":  # ảnh lưới (mặc định): agy trả theo ô, box trong toạ độ ô
+                items.append({"file": str(p), "cells": [{"so": n + 1, "endcard": False, "watermarks": [wm(i)]}
+                                                        for n, i in enumerate(k["o"])]})
+            else:
+                items.append({"file": str(p), "endcard": False, "watermarks": [wm(k["khung"])]})
         return {"items": items}
     return agy
 
