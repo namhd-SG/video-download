@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import nhat_ky, render
+from . import nhat_ky, quy_dao, render
 from .box_moi import BoxMoi
 from .duong_ong import KetQuaVideo, xu_ly_video as chay_loi
 from .nguon_khung import NguonKhungVideo
@@ -175,10 +175,14 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
                 log.warning("thay logo: video %s không có ảnh trước/sau (không đọc/ghi được khung)", vid)
         except Exception as e:  # noqa: BLE001
             log.warning("thay logo: không tạo được ảnh trước/sau video %s (%s): %s", vid, type(e).__name__, e)
+        # chốt giờ v2 TRƯỚC nhánh bong ⇒ giay_xu_ly/ket_thuc giữ nguyên nghĩa v2 (giây bong nằm riêng ở qd_giay)
+        ket_thuc_v2 = time.time()
+        # nhánh quỹ đạo v7 ở chế độ `bong`: chỉ GHI NHẬT KÝ, đầu ra vẫn là v2 (`tat` ⇒ không gọi bộ nhận)
+        cot_qd = quy_dao.danh_gia_bong(video, boxes) if quy_dao.che_do() == "bong" else {}
         nhat_ky.cap_nhat_video(
-            conn, vid, trang_thai=kq.trang_thai, ket_thuc=time.time(), giay_xu_ly=round(time.time() - t0, 1),
+            conn, vid, trang_thai=kq.trang_thai, ket_thuc=ket_thuc_v2, giay_xu_ly=round(ket_thuc_v2 - t0, 1),
             rss_dinh_mb=_rss_dinh_mb(), loi_text=kq.ly_do[:2000] or None, duong_dan_track=nhat_ky.luu_track(thu_muc_file, vid, [v.track for v in kq.vet]),
-            duong_dan_sheet=tao_anh_soi(video, ra, kq, d / "sheet.jpg", hat=vid), **cap_anh)
+            duong_dan_sheet=tao_anh_soi(video, ra, kq, d / "sheet.jpg", hat=vid), **cap_anh, **cot_qd)
         return {"video_log_id": vid, "trang_thai": kq.trang_thai, "dau_ra": ra, "ly_do": kq.ly_do,
                 "vet_bi_bo": kq.vet_bi_bo, "nhay": [v.nhay for v in kq.vet]}
     except Exception as e:
