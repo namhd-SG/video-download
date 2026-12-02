@@ -54,7 +54,11 @@ CREATE INDEX IF NOT EXISTS ix_tl_box_moi_video ON tl_box_moi(video_id);
 
 # Cột thêm SAU khi bảng đã có trên máy chạy thật: `CREATE TABLE IF NOT EXISTS` không thêm cột vào bảng cũ ⇒ ALTER có kiểm.
 # `box_logo`: JSON {"x","y","w","h"} theo tỉ lệ 0–1 của khung ảnh `truoc.jpg`/`sau.jpg`.
-_COT_VIDEO_THEM_SAU = (("duong_dan_truoc", "TEXT"), ("duong_dan_sau", "TEXT"), ("box_logo", "TEXT"))
+# `qd_*`: nhánh quỹ đạo v7 ở chế độ `bong` (chỉ ghi nhận, không đổi đầu ra). `qd_trang_thai` ∈ quy_dao.TRANG_THAI.
+_COT_VIDEO_THEM_SAU = (("duong_dan_truoc", "TEXT"), ("duong_dan_sau", "TEXT"), ("box_logo", "TEXT"),
+                       ("qd_trang_thai", "TEXT"), ("qd_ket_qua", "TEXT"), ("qd_z", "REAL"), ("qd_max", "REAL"),
+                       ("qd_z_thu2", "REAL"), ("qd_box_ngoai_qd", "REAL"), ("qd_giay", "REAL"), ("qd_n_mau", "INTEGER"),
+                       ("qd_seed", "INTEGER"))
 
 
 def _them_cot_con_thieu(conn) -> None:
@@ -80,10 +84,13 @@ def mo(duong_dan: str | Path) -> sqlite3.Connection:
 
 
 def phien_ban_thuat_toan() -> str:
-    """Băm nội dung mọi file .py của lõi ⇒ đổi một hằng số là đổi phiên bản, không cần git trên máy chạy."""
+    """Băm nội dung mọi file .py của lõi (kể cả gói con, vd `quy_dao/`) + tài nguyên quỹ đạo ⇒ đổi một hằng số hay một byte
+    bảng/mẫu logo là đổi phiên bản, không cần git trên máy chạy."""
     h = hashlib.sha256()
-    for p in sorted(Path(__file__).resolve().parent.glob("*.py")):
-        h.update(p.name.encode() + b"\0" + p.read_bytes())
+    goc = Path(__file__).resolve().parent
+    tep = sorted(goc.rglob("*.py")) + sorted(p for p in (goc / "tai_nguyen" / "quy_dao").glob("*") if p.suffix in (".json", ".npz"))  # bỏ .DS_Store…
+    for p in tep:
+        h.update(p.relative_to(goc).as_posix().encode() + b"\0" + p.read_bytes())
     return h.hexdigest()[:12]
 
 
