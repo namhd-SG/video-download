@@ -24,7 +24,8 @@ from .dinh_vi import dinh_vi, ti_le_phu_de
 from .kiem_hinh import CHAN_HINH, kiem_hinh_truoc_dan, san_hinh
 from .lam_muot_vet import TOC_DO_NHAY, lap_va_lam_muot
 from .lo_trinh import theo_lo_trinh
-from .mau import dung_mau_sach, mat_na_va_tuong_phan, tu_hoc_mau
+from .mau import dung_mau_sach, dung_mau_tay, mat_na_va_tuong_phan, tu_hoc_mau
+from . import mien_tay as mt
 from .nguon_khung import NguonKhung
 from .nhay import do_nhay
 from .qua_chu import lap_qua_chu
@@ -100,7 +101,7 @@ def _ten_cum(cum: list[BoxMoi]) -> str:
     return "" if c is None else f"cụm {c}"
 
 
-def _ap_cong_khung(nguon: NguonKhung, track: list[dict], mau: np.ndarray, bo_phu_de: bool = False) -> bool:
+def _ap_cong_khung(nguon: NguonKhung, track: list[dict], mau: np.ndarray, bo_phu_de: bool = False, mien_tay: bool = False) -> bool:
     """Mọi cổng theo khung + theo video trên khung được che của `track` (sửa tại chỗ). Một lượt đọc tuần tự: phụ đề + tương phản từng
     khung, đo vành ngang + nét lạ (ghi vào khung để tune offline), rồi áp ngưỡng theo video. Trả True nếu nét lạ phổ biến (cờ)."""
     mask, tcon = mat_na_va_tuong_phan(mau)
@@ -117,7 +118,7 @@ def _ap_cong_khung(nguon: NguonKhung, track: list[dict], mau: np.ndarray, bo_phu
             if e is not None:
                 if e.get("ai"):
                     e["plate_pad"] = cong.PAD_CHAT  # khung AI được đè chữ/vật: tấm nền ép sát logo cũ
-                if not bo_phu_de and gan_chu(g, e) and _logo_de_chu(g, e, mau_u8, san):
+                if not mien_tay and not bo_phu_de and gan_chu(g, e) and _logo_de_chu(g, e, mau_u8, san):
                     e["de_chu"], e["plate_pad"] = True, cong.PAD_CHAT  # user cho đè chữ: bỏ cổng phụ đề + vành, nét lạ không tính chữ
                 if not bo_phu_de and not e.get("de_chu") and not e.get("ai"):
                     cong.cong_phu_de(g, e)
@@ -131,7 +132,8 @@ def _ap_cong_khung(nguon: NguonKhung, track: list[dict], mau: np.ndarray, bo_phu
                 break
     cong.cong_vanh_ngang(track, vanh)
     pho_bien = cong.cong_net_la(track, net)
-    cong.go_chan_theo_hinh(track, net, san)
+    if not mien_tay:  # miễn tay: không gỡ chặn — khung bị cổng chặn là chặn (plan khoanh-chay-lai §3.2-4)
+        cong.go_chan_theo_hinh(track, net, san)
     return pho_bien
 
 
@@ -210,17 +212,21 @@ def _bang_chung(det: dict[int, dict], khung_moi: set[int], so_box: int, tt: dict
     return ""
 
 
-def xu_ly_vet(nguon: NguonKhung, cum: list[BoxMoi], neo_ai: list[BoxMoi] = (), moi_box: list[BoxMoi] | None = None) -> KetQuaVet:
+def xu_ly_vet(nguon: NguonKhung, cum: list[BoxMoi], neo_ai: list[BoxMoi] = (), moi_box: list[BoxMoi] | None = None,
+              mien_tay: bool = False) -> KetQuaVet:
+    """`mien_tay=True` (chỉ pha làm-lại, cụm toàn box khoanh tay): mẫu `dung_mau_tay` (không trung bình 2 crop), cổng phụ đề luôn
+    bật (bỏ `mau_giong_phu_de`), không bám lại `bam_lai_doan_mat`, không đường gỡ chặn nào, bằng chứng tính trên khung `detected`
+    SAU mọi cổng, và vết phải phủ MỌI chỗ khoanh (`mien_tay.vet_phu_moi_box`). Xem plan khoanh-chay-lai §3.2."""
     nhan = _ten_cum(cum)
     moi, ncc = chon_moi_dong_thuan(nguon, cum)
-    mau = dung_mau_sach(nguon, moi, cum)
+    mau = dung_mau_tay(nguon, cum) if mien_tay else dung_mau_sach(nguon, moi, cum)
     if mau is None:
         return KetQuaVet("loi_mau", len(cum), ncc, ly_do="không dựng được mẫu từ box mồi (box ngoài khung hình / khung không đọc được)",
                          nhan=nhan)
     neo = _neo(cum)
     khung_moi = {b.khung for b in cum}
     tu_choi = 0
-    bo_pd = mau_giong_phu_de(mau)
+    bo_pd = False if mien_tay else mau_giong_phu_de(mau)
     for _ in range(SO_VONG_TU_HOC):
         uv = dinh_vi(nguon, mau, neo, BUOC_TU_HOC, not bo_pd)
         det, _ = theo_vet([u for u, _ in uv], mau.shape[::-1], {f // BUOC_TU_HOC for f in khung_moi})
@@ -228,27 +234,34 @@ def xu_ly_vet(nguon: NguonKhung, cum: list[BoxMoi], neo_ai: list[BoxMoi] = (), m
             med = float(np.median([e["score"] for e in det.values()]))
             mau, nhan_ok = tu_hoc_mau(nguon, [dict(e, frame=t * BUOC_TU_HOC) for t, e in det.items() if e["score"] >= med], mau)
             tu_choi += 0 if nhan_ok else 1
-    uv = dinh_vi(nguon, mau, neo, 1, not mau_giong_phu_de(mau),
+    bo_pd = False if mien_tay else mau_giong_phu_de(mau)
+    uv = dinh_vi(nguon, mau, neo, 1, not bo_pd,
                  [(b.x, b.y, b.w, b.h, b.khung - NEO_KHUNG, b.khung + NEO_KHUNG) for b in neo_ai])
     n = len(uv)
     hop_moi: dict[int, list[tuple]] = {}
     for b in cum:
         hop_moi.setdefault(b.khung, []).append((b.x, b.y, b.w, b.h))
     det, tt = theo_vet([u for u, _ in uv], mau.shape[::-1], khung_moi, hop_moi)  # chỉ lần cuối có cổng danh tính
-    det_sach, moi_chu = (det, 0) if mau_giong_phu_de(mau) else bo_moi_chu(nguon, det, mau)  # vết khoá nhầm chữ phụ đề ⇒ thành lỗ
+    det_sach, moi_chu = (det, 0) if bo_pd else bo_moi_chu(nguon, det, mau)  # vết khoá nhầm chữ phụ đề ⇒ thành lỗ
     ai = {}
     if neo_ai:  # lộ trình chỉ chạy ở lượt có AI: không mốc AI thì mồi đứng yên dày đặc (test_2 k371–k403) chiếm đa số cửa sổ khớp
         det_sach, ai = gan_moc_ai(nguon, det_sach, uv, mau, neo_ai)
         det_sach, ai["lo_trinh"] = theo_lo_trinh(nguon, det_sach, mau, list(neo_ai), len(uv))
-    det_bam, bam = bam_lai_doan_mat(nguon, det_sach, mau)  # `det` gốc giữ cho _bang_chung: khung bám lại không làm vết "có thật" hơn
+    det_bam, bam = (det_sach, {}) if mien_tay else bam_lai_doan_mat(nguon, det_sach, mau)  # `det` gốc giữ cho _bang_chung: khung bám lại không làm vết "có thật" hơn
     bam["moi_chu"] = moi_chu
     che, doan = lap_va_lam_muot(det_bam, n)
     che = _kep_vao_khung(che, nguon.rong, nguon.cao)
     track = _track_day_du(n, che, uv)
     hinh = kiem_hinh_truoc_dan(nguon, track, mau)
-    kq = ap_moi_cong(nguon, track, mau, cum, moi_box)
+    kq = ap_moi_cong(nguon, track, mau, cum, moi_box, mien_tay)
     kq.ncc_moi, kq.tu_hoc_bi_tu_choi, kq.nhan, kq.doan, kq.thong_tin = round(ncc, 3), tu_choi, nhan, doan, dict(tt, kiem_hinh=hinh, bam_hai_chieu=bam, ai_vong_hai=ai)
-    ly_do = _bang_chung(det, khung_moi, len(cum), tt, _so_box_tinh(cum))
+    if mien_tay:  # bằng chứng trên khung bộ dò bắt thật VÀ còn sống sau kiem_hinh + 4 cổng nội dung (không tính khung bị chặn/lấp)
+        det_sau = {e["frame"]: e for e in track if e.get("state") == "detected" and not e.get("quy_dao") and e.get("score") is not None}
+        ly_do = _bang_chung(det_sau, khung_moi, len(cum), tt, _so_box_tinh(cum))
+        if not ly_do and kq.trang_thai == "render" and not mt.vet_phu_moi_box(track, cum):
+            ly_do = mt.LY_DO_KHONG_PHU
+    else:
+        ly_do = _bang_chung(det, khung_moi, len(cum), tt, _so_box_tinh(cum))
     if ly_do:
         kq.trang_thai, kq.khung_render, kq.ly_do = "cho_nguoi", [], ly_do
     kq.nhay = do_nhay(doan, {e["frame"] for e in kq.khung_render})
@@ -261,17 +274,21 @@ def mau_giong_phu_de(mau: np.ndarray) -> bool:
     return ti_le_phu_de(m, 0, 0, m.shape[1], m.shape[0], 0) > cong.PHU_DE_TI_LE
 
 
-def ap_moi_cong(nguon: NguonKhung, track: list[dict], mau: np.ndarray, cum: list[BoxMoi], moi_box: list[BoxMoi] | None = None) -> KetQuaVet:
-    """Mọi cổng trên track cuối của một vết, theo đúng thứ tự; trả kết quả vết (sửa `track` tại chỗ)."""
+def ap_moi_cong(nguon: NguonKhung, track: list[dict], mau: np.ndarray, cum: list[BoxMoi], moi_box: list[BoxMoi] | None = None,
+                mien_tay: bool = False) -> KetQuaVet:
+    """Mọi cổng trên track cuối của một vết, theo đúng thứ tự; trả kết quả vết (sửa `track` tại chỗ). `mien_tay=True`: cổng phụ đề
+    luôn bật, tắt `lap_qua_chu`, `go_chan_le`, `de_khi_biet_cho` (cùng `go_chan_theo_hinh`, `_logo_de_chu` trong `_ap_cong_khung`)."""
     _, tcon = mat_na_va_tuong_phan(mau)
-    net_pho_bien = _ap_cong_khung(nguon, track, mau, mau_giong_phu_de(mau))
-    qua_chu = lap_qua_chu(nguon, track, cum, moi_box)
-    cong.go_chan_le(track)
-    if not DE_KHI_BIET:
+    net_pho_bien = _ap_cong_khung(nguon, track, mau, False if mien_tay else mau_giong_phu_de(mau), mien_tay)
+    qua_chu = 0 if mien_tay else lap_qua_chu(nguon, track, cum, moi_box)
+    if not mien_tay:
+        cong.go_chan_le(track)
+    de_khi_biet_bat = DE_KHI_BIET and not mien_tay
+    if not de_khi_biet_bat:
         cong.chuan_pad_vet(track)
     khop = cong.cong_khop(track, cum)
     de_khi_biet = 0
-    if DE_KHI_BIET:
+    if de_khi_biet_bat:
         if khop["qua_cong"]:  # sau cổng khớp: không đổi vết nào được render, chỉ thêm khung được đè trong vết đã render
             de_khi_biet = cong.de_khi_biet_cho(track)
         cong.chuan_pad_vet(track)  # pad cố định theo vết tính cả khung vừa đè lại (cong_khop không đọc/ghi plate_pad)
@@ -320,7 +337,7 @@ LY_DO_VONG_HAI = ("box agy không được vết nào phủ; vết dò lại t�
 
 
 def _xu_ly_cac_cum(nguon: NguonKhung, cum: list[list[BoxMoi]], vet: list[KetQuaVet], tu_render: bool = True,
-                   neo_ai: list[BoxMoi] = (), moi_box: list[BoxMoi] | None = None) -> list[BoxMoi]:
+                   neo_ai: list[BoxMoi] = (), moi_box: list[BoxMoi] | None = None, mien_tay: bool = False) -> list[BoxMoi]:
     """Xử lý từng cụm, thêm vào `vet`. Trả các box của cụm render mà vết KHÔNG phủ (số cụm agy gán nhầm, hoặc box giả lẫn vào).
 
     `tu_render=False` (vòng hai): vết MỚI dò từ box sót không được tự render. Mẫu học từ 1–2 box mà phần lớn crop là nền thì vết bám
@@ -328,6 +345,9 @@ def _xu_ly_cac_cum(nguon: NguonKhung, cum: list[list[BoxMoi]], vet: list[KetQuaV
     người) và v05 L2 (phụ đề). Cụm vòng hai trùng vết vòng một thì vẫn gộp như thường."""
     chua: list[BoxMoi] = []
     for cl in cum:
+        if mien_tay:  # MỌI cụm chịu luật chặt, bất kể len(cl); không gộp theo vết khác (mỗi logo_so độc lập)
+            vet.append(_xu_ly_cum_mien_tay(nguon, cl, moi_box))
+            continue
         trung = _vet_da_giai_thich(vet, cl)
         if len(cl) < BOX_TOI_THIEU_HAT_GIONG:
             vet.append(KetQuaVet("cho_nguoi", len(cl), nhan=_ten_cum(cl),
@@ -354,18 +374,34 @@ def _xu_ly_cac_cum(nguon: NguonKhung, cum: list[list[BoxMoi]], vet: list[KetQuaV
     return chua
 
 
+def _xu_ly_cum_mien_tay(nguon: NguonKhung, cl: list[BoxMoi], moi_box: list[BoxMoi] | None) -> KetQuaVet:
+    """Một cụm ở pha làm-lại: không đủ ≥2 khung tay cách ≥1 s, hoặc chỗ khoanh không khớp chéo nhau ⇒ `cho_nguoi` ngay (không dò)."""
+    nhan = _ten_cum(cl)
+    if not mt.la_cum_mien_tay(cl, getattr(nguon, "fps", None)):
+        return KetQuaVet("cho_nguoi", len(cl), nhan=nhan, ly_do=mt.LY_DO_THIEU_KHUNG)
+    qua, diem = mt.khop_cheo_bo_mot(nguon, cl)
+    if not qua:
+        return KetQuaVet("cho_nguoi", len(cl), nhan=nhan, ly_do=mt.LY_DO_KHONG_KHOP_CHEO, thong_tin={"khop_cheo": diem})
+    v = xu_ly_vet(nguon, cl, moi_box=moi_box, mien_tay=True)
+    v.thong_tin["khop_cheo"] = diem
+    return v
+
+
 def xu_ly_video(nguon: NguonKhung, boxes: list[BoxMoi], vet_cu: list[KetQuaVet] | None = None,
-                neo_ai: list[BoxMoi] = ()) -> KetQuaVideo:
+                neo_ai: list[BoxMoi] = (), mien_tay: bool = False) -> KetQuaVideo:
     """Mỗi cụm box (số cụm agy + hình + vị trí) là một watermark riêng, kể cả cụm 1–2 box (hạt giống). `vet_cu` = vết của lượt trước khi
     gọi lại với box bổ sung (xem docstring module). Cụm không thành vết KHÔNG biến mất: nằm trong `vet` với trạng thái ≠ render.
 
     Vòng hai: box thuộc cụm đã thành vết nhưng vết không phủ (số cụm agy nhập nhầm hai watermark, hoặc box giả) KHÔNG được lặng lẽ
     rơi mất — gom lại BỎ số cụm (chỉ hình + vị trí) và xử lý như cụm mới; cụm mới đó KHÔNG tự render (xem `_xu_ly_cac_cum`) mà nằm
-    trong `vet_bi_bo` ⇒ video `cho_nguoi`. Mọi box sót vì thế đều có dấu vết, không rơi mất sau vòng hai."""
+    trong `vet_bi_bo` ⇒ video `cho_nguoi`. Mọi box sót vì thế đều có dấu vết, không rơi mất sau vòng hai.
+
+    `mien_tay=True`: CHỈ pha làm-lại sau khi người khoanh (box toàn `tay`, `cum` = số logo người chọn) — xem `_xu_ly_cum_mien_tay`.
+    Lõi không đọc env; mặc định False ⇒ hành vi y như trước."""
     cum = gom_vet(boxes, nguon)
     vet = list(vet_cu or [])
     box_cu = sum(v.box_cum for v in vet)
-    chua = _xu_ly_cac_cum(nguon, cum, vet, neo_ai=neo_ai, moi_box=boxes)  # neo_ai: box AI vòng hai — CHỈ làm mốc dò cục bộ, không vào mẫu/khớp mồi
+    chua = _xu_ly_cac_cum(nguon, cum, vet, neo_ai=neo_ai, moi_box=boxes, mien_tay=mien_tay)  # neo_ai: box AI vòng hai — CHỈ làm mốc dò cục bộ, không vào mẫu/khớp mồi
     if chua:
         _xu_ly_cac_cum(nguon, gom_vet([replace(b, cum=None) for b in chua], nguon), vet, tu_render=False, moi_box=boxes)
     return KetQuaVideo(vet, len(boxes) + box_cu, len(cum) + len(vet_cu or []))

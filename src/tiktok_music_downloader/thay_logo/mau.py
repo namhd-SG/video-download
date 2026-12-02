@@ -71,6 +71,49 @@ def dung_mau_sach(nguon: NguonKhung, moi: BoxMoi, cum: list[BoxMoi]) -> np.ndarr
     return med
 
 
+def cat_roi_tam(g: np.ndarray, b: BoxMoi, tw: int, th: int) -> np.ndarray | None:
+    """ROI neo TÂM box `b`, mỗi chiều bán kính max(cỡ mẫu, cỡ box)//2 + BAN_KINH_CAN, kẹp vào khung. Neo tâm (không neo góc trên-trái
+    như `dung_mau_sach`) để hai box khoanh tay chênh cỡ vẫn chứa trọn mẫu. ROI nhỏ hơn mẫu ⇒ None."""
+    H, W = g.shape[:2]
+    cx, cy = b.x + b.w // 2, b.y + b.h // 2
+    rx, ry = max(tw, b.w) // 2 + BAN_KINH_CAN, max(th, b.h) // 2 + BAN_KINH_CAN
+    sub = g[max(0, cy - ry):min(H, cy + ry + 1), max(0, cx - rx):min(W, cx + rx + 1)]
+    return sub if sub.shape[0] >= th and sub.shape[1] >= tw else None
+
+
+def dung_mau_tay(nguon: NguonKhung, cum: list[BoxMoi]) -> np.ndarray | None:
+    """Mẫu từ box KHOANH TAY (pha làm-lại, plan khoanh-chay-lai §3.2-2). Seed = box khung sớm nhất (nới như `no_box_moi`).
+    1–2 box ⇒ crop đơn của seed: KHÔNG trung bình 2 crop (trung vị 2 mảng = (A+B)/2 khớp cả hai cảnh A⊥B ở ~0,71, tự khẳng định).
+    ≥3 box ⇒ trung vị đủ mọi crop đã căn trong ROI neo tâm (không cắt nửa như `dung_mau_sach`: crop của người đều là bằng chứng)."""
+    cum = sorted(cum, key=lambda z: z.khung)
+    g0 = nguon.doc(cum[0].khung) if cum else None
+    if g0 is None:
+        return None
+    x, y, w, h = no_box_moi(cum[0], g0.shape[1], g0.shape[0])
+    seed = g0[y:y + h, x:x + w].astype(np.float32)
+    if seed.shape != (h, w) or h < 4 or w < 4:
+        return None
+    if len(cum) <= 2:
+        return seed
+    rois = []
+    for b in cum:
+        g = nguon.doc(b.khung)
+        sub = cat_roi_tam(g, b, w, h) if g is not None else None
+        if sub is not None:
+            rois.append((sub, _hp(sub, 4)))
+    if len(rois) < 3:
+        return seed
+    med = seed
+    for _ in range(SO_VONG_CAN):
+        tmpl = _hp(med, 4)
+        crops = []
+        for sub, sub_hp in rois:
+            _, _, _, (lx, ly) = cv2.minMaxLoc(cv2.matchTemplate(sub_hp, tmpl, cv2.TM_CCOEFF_NORMED))
+            crops.append(sub[ly:ly + h, lx:lx + w].astype(np.float32))
+        med = np.median(np.stack(crops), axis=0)
+    return med
+
+
 def tu_hoc_mau(nguon: NguonKhung, track: list[dict], mau_cu: np.ndarray) -> tuple[np.ndarray, bool]:
     """Mẫu vòng sau = trung vị ≤120 crop trải đều trên khung `detected` (đã qua cổng), đưa về cỡ mẫu cũ.
 
