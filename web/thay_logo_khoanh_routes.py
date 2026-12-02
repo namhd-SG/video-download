@@ -17,7 +17,7 @@ from fastapi import Depends, FastAPI, HTTPException, Query, Response
 from fastapi import Path as PathParam
 from pydantic import BaseModel, Field
 
-from tiktok_music_downloader.thay_logo import khoanh, soi_nhanh
+from tiktok_music_downloader.thay_logo import khoanh, lam_lai, soi_nhanh
 
 log = logging.getLogger("videodl.thay_logo")
 
@@ -31,6 +31,7 @@ class Khoanh(BaseModel):
     khung: int = Field(ge=0, le=10_000_000)
     vung: dict | None = None  # {x, y, w, h} tỉ lệ 0–1 theo ảnh hiển thị; bỏ trống chỉ khi giu_goc
     giu_goc: bool = False     # "Giữ hình gốc đoạn này": máy đè nhầm ⇒ ca che_nham, vùng = ô máy ở khung đó
+    logo_so: int = Field(default=0, ge=0, le=100)  # nút "Logo khác" (plan khoanh-chạy-lại §2); cờ tắt ⇒ bỏ qua, ghi 0
 
 
 def _dem_khung(p: Path) -> int:
@@ -111,11 +112,15 @@ def dang_ky(app: FastAPI, *, mo: Callable, video_cua: Callable, lay_log_db: Call
             doan = khoanh.dai_thoi_gian(track, tt)
             # Ca khoanh còn chờ sửa của video (mọi lượt mở, mọi người): màn Sửa không được mời "đánh Đạt" video còn chỗ lộ đã khoanh.
             so_ca_cho = conn.execute("SELECT count(*) FROM tl_ca_khoanh WHERE video_log_id=? AND trang_thai='cho'", (t["id"],)).fetchone()[0]
+            them = {}
+            if lam_lai.khoanh_chay_lai_bat():  # cùng hàm với cổng 409 của POST /lam-lai (ĐK-3); cờ tắt ⇒ không có hai khoá này
+                them = {"ca_theo_logo": lam_lai.ca_theo_logo_json(lam_lai.nhom_theo_logo(lam_lai.doc_ca(conn, t["id"]), t["fps"])),
+                        "lam_lai": lam_lai.trang_thai(r)}
         finally:
             conn.close()
         co = {b: khoanh.duong_video(_data(), t["id"], b).exists() for b in ("goc", "ra")}
         return {"fps": t["fps"], "so_khung": t["so_khung"], "kho": t["kho"], "trang_thai": r["trang_thai"], "doan": doan, "co_video": co,
-                "so_ca_cho": so_ca_cho}
+                "so_ca_cho": so_ca_cho, **them}
 
     @app.get("/api/thay-logo/videos/{vid}/khung-tai/{khung}")
     def khung_tai(vid: int = PathParam(ge=1, le=2**63 - 1), khung: int = PathParam(ge=0, le=10_000_000),
@@ -195,9 +200,14 @@ def dang_ky(app: FastAPI, *, mo: Callable, video_cua: Callable, lay_log_db: Call
     def tao_khoanh(body: Khoanh, vid: int = PathParam(ge=1, le=2**63 - 1), email: str = Depends(require_user)) -> dict:
         conn = mo()
         try:
+            bat = lam_lai.khoanh_chay_lai_bat()
+            if bat:  # không đua với POST /lam-lai: kiểm "đang làm lại" và ghi ca trong CÙNG một khoá (không ca mồ côi giữa lượt)
+                conn.execute("BEGIN IMMEDIATE")
             r, t = _nap(conn, vid, email)
             if r["trang_thai"] not in TRANG_THAI_KHOANH_DUOC:
                 raise HTTPException(409, "chỉ khoanh video máy đã xong hoặc máy không chắc")
+            if bat and lam_lai.dang_giu(r):
+                raise HTTPException(409, "Máy đang làm lại video này — đợi máy làm xong rồi khoanh tiếp.")
             if t["so_khung"] is not None and body.khung >= t["so_khung"]:
                 raise HTTPException(400, "khung ngoài video")
             cho_nguoi = r["trang_thai"] == "cho_nguoi"
@@ -215,7 +225,9 @@ def dang_ky(app: FastAPI, *, mo: Callable, video_cua: Callable, lay_log_db: Call
                 raise HTTPException(409, "ở khung này máy không đè gì")
             mau, chan_cu = khoanh.gan_mau_loi(cho_nguoi, body.giu_goc, vung, box_may, chan)
             ca = khoanh.ghi_ca(conn, video_log_id=t["id"], job_video_id=vid, member=email, khung=body.khung, vung=vung,
-                               mau_loi=mau, chan_cu=chan_cu, box_may=box_may)
+                               mau_loi=mau, chan_cu=chan_cu, box_may=box_may, logo_so=body.logo_so if bat else 0)
         finally:
+            if conn.in_transaction:  # `ghi_ca` trả sớm khi ca trùng (không commit) ⇒ nhả khoá (ĐK-2)
+                conn.rollback()
             conn.close()
         return {"id": ca, "mau_loi": mau, "chan_cu": chan_cu}

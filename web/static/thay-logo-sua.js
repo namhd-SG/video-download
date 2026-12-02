@@ -27,6 +27,9 @@
 
   let S = null;  // trạng thái màn Sửa của MỘT video
   const L = () => window.TL_LO;
+  // Phần "máy làm lại" (thay-logo-sua-lam-lai.js): chưa nạp hoặc cờ máy chủ tắt ⇒ mọi móc dưới đây là no-op.
+  const LL = () => window.TL_LAM_LAI;
+  const coLamLai = () => !!(LL() && LL().bat(S));
 
   function choCanXem(v, dai) {
     if (v.trang_thai === "xong" && dai && !dai.loi) return dai.doan.map((d) => ({ khung: d.tu, den: d.den, loai: d.loai }));
@@ -141,11 +144,14 @@
     try {
       while (S.cho.length) {
         const { khung, vung: o } = S.cho[0];
-        const r = await luu({ khung, vung: { x: o[0] / S.W, y: o[1] / S.H, w: o[2] / S.W, h: o[3] / S.H } });
+        const than = { khung, vung: { x: o[0] / S.W, y: o[1] / S.H, w: o[2] / S.W, h: o[3] / S.H } };
+        if (coLamLai()) than.logo_so = S.logoSo;  // cờ tắt ⇒ không gửi trường mới (máy chủ cũ không biết)
+        const r = await luu(than);
         S.daLuu.push({ khung, vung: o, mau_loi: r.mau_loi }); S.cho.shift();
       }
     } catch (e) { L().baoLoi("Không lưu được chỗ khoanh, thử lại."); }
     finally { veTrang(); }  // lỗi giữa chừng: các ô đã lưu vẫn phải hiện
+    if (coLamLai()) await LL().sauKhiLuu(S);
     veLop();
   }
   async function giuGoc() {
@@ -161,8 +167,9 @@
     p.textContent = `Đã lưu ${S.daLuu.length} chỗ. Chỗ vừa lưu (khung ${cuoi.khung}): máy ghi "${MAU_LOI[cuoi.mau_loi] || cuoi.mau_loi}".`;
   }
   function capNhatNut() {
-    $("sua-luu").disabled = !S.cho.length;
+    $("sua-luu").disabled = !S.cho.length || (coLamLai() && LL().khoa(S));  // máy đang làm lại ⇒ máy chủ từ chối ca mới
     $("sua-giu-goc").disabled = !S.box || S.v.trang_thai !== "xong";
+    if (coLamLai()) LL().ve(S);
     const x = $("sua-xong");
     // Nút cuối GHI RÕ hành động (ĐP chốt): chỉ "đánh Đạt" khi video máy đã xong, KHÔNG còn ca khoanh chờ sửa từ lượt mở trước
     // (`/dai` so_ca_cho — mở lại trang sau khi khoanh) và lượt này cũng chưa lưu ô nào.
@@ -214,8 +221,10 @@
     const hop = $("lo-sua");
     if (!dai || dai.loi || !dai.so_khung || !dai.kho) { hop.hidden = false; hop.replaceChildren(el("p", "lo-phu", "Không đọc được dữ liệu video này để sửa.")); return; }
     const [W, H] = dai.kho.split("x").map(Number);
-    S = { v, dai, jobId, W, H, khung: 0, box: null, zoom: [0, 0, W, H], cho: [], daLuu: [], dang: null, lan: 0, xemGoc: false, danhDat: false };
+    S = { v, dai, jobId, W, H, khung: 0, box: null, zoom: [0, 0, W, H], cho: [], daLuu: [], dang: null, lan: 0, xemGoc: false, danhDat: false,
+      logoSo: 0, dangGuiLamLai: false };
     S.choXem = choCanXem(v, dai);
+    if (coLamLai()) LL().khoiTao(S);
     const ve = el("a", "sua-ve", "← Về Lô"); const u = new URL(location.href); u.searchParams.delete("sua"); u.searchParams.delete("khung"); ve.href = u;
 
     const anh = el("img"); anh.id = "sua-anh"; anh.alt = "khung video";
@@ -236,8 +245,12 @@
     const zoom = el("div", "sua-zoom"); zoom.id = "sua-zoom"; zoom.append(zAnh, lopZ);
     const zChu = el("p", "lo-phu"); zChu.id = "sua-zoom-chu";
     const buoc = el("ol", "sua-buoc");
-    for (const s of ["Kéo chuột trên ảnh để khoanh phần logo cũ còn lộ (có thể khoanh nhiều chỗ).", "Bấm \"Lưu chỗ khoanh\" — máy chỉ ghi lại; tự sửa theo chỗ khoanh có ở bản sau.",
-      "Sang chỗ kế (Shift+L), hết chỗ thì bấm Xong."]) buoc.append(el("li", "", s));
+    const cacBuoc = coLamLai()
+      ? ["Khoanh MỌI logo cũ còn thấy, sát logo.", "Mỗi logo khoanh ở 2 khung cách nhau ≥1 giây; logo thứ hai thì bấm \"Logo khác\".",
+        "Đủ khung thì bấm \"Làm lại với chỗ đã khoanh\"."]
+      : ["Kéo chuột trên ảnh để khoanh phần logo cũ còn lộ (có thể khoanh nhiều chỗ).", "Bấm \"Lưu chỗ khoanh\" — máy chỉ ghi lại; tự sửa theo chỗ khoanh có ở bản sau.",
+        "Sang chỗ kế (Shift+L), hết chỗ thì bấm Xong."];
+    for (const s of cacBuoc) buoc.append(el("li", "", s));
     const hang = el("div", "sua-nut");
     const xem2 = nut("sua-xem-2", "Xem 2 giây"); xem2.disabled = true; xem2.title = "Có ở bước sau (phát video) — hiện dùng J/L để xem từng khung.";
     hang.append(nut("sua-luu", "Lưu chỗ khoanh", "lo-nut lo-nut-chinh"), xem2, nut("sua-giu-goc", "Giữ hình gốc đoạn này"), nut("sua-khoanh-lai", "Khoanh lại"));
@@ -245,6 +258,7 @@
     const tieu = el("h2", "sua-tieu-de"); tieu.id = "sua-tieu-de";
     const goiY = el("p", "lo-phu"); goiY.id = "sua-goi-y";
     const phai = el("div", "sua-phai"); phai.append(tieu, goiY, zoom, zChu, buoc, hang, trang);
+    if (coLamLai()) phai.append(LL().khu());
     const than = el("div", "sua-than"); than.append(trai, phai);
     const phimTat = el("p", "sua-phim");
     phimTat.append(el("strong", "", "Phím tắt "), "J/L lùi/tới 1 khung · Shift+J/L chỗ cần xem trước/sau · Space giữ để xem bản gốc · Enter sang chỗ kế · Esc khoanh lại");
@@ -263,5 +277,5 @@
     await denKhung(Number.isFinite(k) ? k : (S.choXem[0] ? S.choXem[0].khung : 0));
   }
 
-  window.TL_SUA = { mo, catQuanh, trangThai: () => S };
+  window.TL_SUA = { mo, catQuanh, trangThai: () => S, capNhat: () => S && capNhatNut() };
 })();

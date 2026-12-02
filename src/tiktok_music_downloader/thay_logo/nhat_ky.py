@@ -59,18 +59,30 @@ _COT_VIDEO_THEM_SAU = (("duong_dan_truoc", "TEXT"), ("duong_dan_sau", "TEXT"), (
                        ("qd_trang_thai", "TEXT"), ("qd_ket_qua", "TEXT"), ("qd_z", "REAL"), ("qd_max", "REAL"),
                        ("qd_z_thu2", "REAL"), ("qd_box_ngoai_qd", "REAL"), ("qd_giay", "REAL"), ("qd_n_mau", "INTEGER"),
                        ("qd_seed", "INTEGER"))
+# `logo_so`: số logo người chọn khi khoanh (nút "Logo khác" ⇒ +1) — pha làm lại gom box theo số này (plan khoanh-chay-lai §2).
+_COT_CA_THEM_SAU = (("logo_so", "INTEGER NOT NULL DEFAULT 0"),)
 
 
 def _them_cot_con_thieu(conn) -> None:
-    co = {r[1] for r in conn.execute("PRAGMA table_info(tl_video)")}
-    for cot, kieu in _COT_VIDEO_THEM_SAU:
-        if cot not in co:
-            try:
-                conn.execute(f"ALTER TABLE tl_video ADD COLUMN {cot} {kieu}")
-            except sqlite3.OperationalError as e:  # tiến trình khác (web/worker/tiến trình con) vừa thêm giữa lúc kiểm và ALTER
-                if "duplicate column" not in str(e).lower():
-                    raise
+    for bang, cac_cot in (("tl_video", _COT_VIDEO_THEM_SAU), ("tl_ca_khoanh", _COT_CA_THEM_SAU)):
+        co = {r[1] for r in conn.execute(f"PRAGMA table_info({bang})")}
+        for cot, kieu in cac_cot:
+            if cot not in co:
+                try:
+                    conn.execute(f"ALTER TABLE {bang} ADD COLUMN {cot} {kieu}")
+                except sqlite3.OperationalError as e:  # tiến trình khác (web/worker/tiến trình con) vừa thêm giữa lúc kiểm và ALTER
+                    if "duplicate column" not in str(e).lower():
+                        raise
     conn.commit()
+
+
+def sql_ca_qua_luot(conn, cot_video: str) -> str:
+    """Vế `OR` giữ file (plan khoanh-chay-lai §3.6): kết quả `cot_video` là bản máy làm lại của một lượt có ca khoanh — ca nằm ở kết quả
+    CŨ (`video_log_id` cũ) nhưng cùng `job_video_id`. Rỗng khi DB chưa có bảng hàng đợi `tl_job_video` (nhật ký dùng riêng)."""
+    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='tl_job_video'").fetchone() is None:
+        return ""
+    return (f" OR EXISTS (SELECT 1 FROM tl_job_video j JOIN tl_ca_khoanh c2 ON c2.job_video_id = j.id "
+            f"WHERE j.video_log_id = {cot_video})")
 
 
 def mo(duong_dan: str | Path) -> sqlite3.Connection:
@@ -175,9 +187,9 @@ def don_dep(conn, thu_muc_goc: Path, bay_gio: float | None = None, tran_byte: in
     Video có đánh giá MỚI NHẤT là `hong` HOẶC có ca khoanh (`tl_ca_khoanh`) giữ tới NGAY_GIU_FILE_HONG ngày — dữ liệu tune quý nhất — và chỉ bị xoá vì trần
     khi đã hết mọi video khác để xoá."""
     bay_gio = bay_gio or time.time()
-    hang = conn.execute("""
+    hang = conn.execute(f"""
         SELECT v.id, v.bat_dau,
-               CASE WHEN EXISTS (SELECT 1 FROM tl_ca_khoanh c WHERE c.video_log_id = v.id) THEN 'hong'
+               CASE WHEN EXISTS (SELECT 1 FROM tl_ca_khoanh c WHERE c.video_log_id = v.id){sql_ca_qua_luot(conn, 'v.id')} THEN 'hong'
                     ELSE (SELECT ket_qua FROM tl_danh_gia d WHERE d.video_id = v.id ORDER BY luc DESC LIMIT 1) END AS danh_gia_cuoi
         FROM tl_video v WHERE v.duong_dan_track IS NOT NULL OR v.duong_dan_sheet IS NOT NULL
            OR v.duong_dan_truoc IS NOT NULL OR v.duong_dan_sau IS NOT NULL ORDER BY v.bat_dau""").fetchall()

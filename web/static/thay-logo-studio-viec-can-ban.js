@@ -59,6 +59,9 @@
     return d;
   }
 
+  // Cờ máy chủ "khoanh xong máy làm lại" bật ⇒ /videos có khoá `lam_lai` ⇒ lời theo lượt làm lại (thay-logo-sua-lam-lai.js).
+  const nhacLamLai = (v) => (window.TL_LAM_LAI ? window.TL_LAM_LAI.nhacStudio(v, caCho.get(v.id) || 0) : null);
+
   function theCanBan(v) {
     const the = el("article", "st-viec-the");
     the.dataset.vid = String(v.id);
@@ -67,7 +70,7 @@
     than.append(
       el("strong", "st-viec-ten", T.tenVideo(v)),
       el("span", `st-badge ${tone}`, nhan),
-      el("p", "st-viec-nhac", caCho.get(v.id) > 0 ? ST.NHAC.da_khoanh : ST.nhacVideo(v)),
+      el("p", "st-viec-nhac", nhacLamLai(v) || (caCho.get(v.id) > 0 ? ST.NHAC.da_khoanh : ST.nhacVideo(v))),
     );
     hoiCaCho(v);
     const ct = chiTietLyDo(v);

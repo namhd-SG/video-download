@@ -143,12 +143,14 @@ def tao_cap_truoc_sau(video_goc: str, video_ra: str | None, khung_render: dict[i
 
 def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path, *, nguon_video: str,
           ffmpeg: str, job_id: int | None = None, token_agy: int | None = None, man_ket_agy: bool | None = None,
-          vet_cu: list | None = None) -> dict:
+          vet_cu: list | None = None, mien_tay: bool = False) -> dict:
     """Trả {"video_log_id", "trang_thai", "dau_ra" | None, "ly_do", "vet_bi_bo", "nhay"}. `cho_nguoi` ⇒ KHÔNG ghi file ra (giữ nguyên
     gốc) và `ly_do` (cũng ghi vào `tl_video.loi_text`) nói vì sao: cụm nào không thành vết. `render` ⟺ MỌI cụm box thành vết.
 
     Gọi lại được với box bổ sung (vòng kiểm kết quả): đưa `boxes` = box mới và `vet_cu` = `KetQuaVideo.vet` của lượt trước; lõi giữ
-    vết cũ, thêm vết mới, và render MỘT lượt từ video gốc với HỢP mặt nạ cũ + mới."""
+    vết cũ, thêm vết mới, và render MỘT lượt từ video gốc với HỢP mặt nạ cũ + mới.
+
+    `mien_tay=True`: chỉ pha làm-lại sau khi người khoanh (box toàn `tay`) — xem `duong_ong.xu_ly_video`."""
     cv2.setNumThreads(LUONG_OPENCV)
     nguon = NguonKhungVideo(video)
     vid = nhat_ky.bat_dau_video(conn, nguon_video=nguon_video, job_id=job_id, sha256_goc=nhat_ky.sha256_file(video),
@@ -158,7 +160,7 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
     t0 = time.time()
     try:
         nhat_ky.ghi_box_moi(conn, vid, boxes)
-        kq = chay_loi(nguon, boxes, vet_cu)
+        kq = chay_loi(nguon, boxes, vet_cu, mien_tay=mien_tay)
         for k, v in enumerate(kq.vet):
             nhat_ky.ghi_vet(conn, vid, k, v)
         khung = render.gom_khung_render([v.khung_render for v in kq.vet])

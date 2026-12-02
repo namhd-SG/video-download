@@ -120,19 +120,20 @@ def gan_mau_loi(cho_nguoi: bool, giu_goc: bool, vung: tuple | None, box_may: tup
 
 
 def ghi_ca(conn, *, video_log_id: int, job_video_id: int, member: str, khung: int, vung: tuple | None, mau_loi: str,
-           chan_cu: str | None, box_may: tuple | None) -> int:
+           chan_cu: str | None, box_may: tuple | None, logo_so: int = 0) -> int:
     if mau_loi not in MAU_LOI:
         raise ValueError(f"mã lỗi lạ: {mau_loi}")
     x, y, w, h = vung if vung else (box_may or (None,) * 4)
     cu = conn.execute("SELECT id FROM tl_ca_khoanh WHERE video_log_id=? AND member=? AND khung=? AND mau_loi=? AND x IS ? AND y IS ? "
-                      "AND w IS ? AND h IS ? AND trang_thai='cho'", (video_log_id, member, khung, mau_loi, x, y, w, h)).fetchone()
-    if cu:  # bấm lưu hai lần cùng một chỗ ⇒ một ca
+                      "AND w IS ? AND h IS ? AND logo_so=? AND trang_thai='cho'",
+                      (video_log_id, member, khung, mau_loi, x, y, w, h, logo_so)).fetchone()
+    if cu:  # bấm lưu hai lần cùng một chỗ (cùng số logo) ⇒ một ca
         return cu[0]
     cur = conn.execute(
-        "INSERT INTO tl_ca_khoanh (video_log_id, job_video_id, member, khung, x, y, w, h, mau_loi, chan_cu, box_may, phien_ban, luc) "
-        "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+        "INSERT INTO tl_ca_khoanh (video_log_id, job_video_id, member, khung, x, y, w, h, mau_loi, chan_cu, box_may, phien_ban, luc, "
+        "logo_so) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
         (video_log_id, job_video_id, member, khung, x, y, w, h, mau_loi, chan_cu, json.dumps(box_may) if box_may else None,
-         nhat_ky.phien_ban_thuat_toan(), time.time()))
+         nhat_ky.phien_ban_thuat_toan(), time.time(), logo_so))
     conn.commit()
     return cur.lastrowid
 
@@ -183,13 +184,14 @@ def don_video_sua(conn, data: Path, bay_gio: float | None = None, dia_trong_gb=N
     bay_gio = bay_gio or time.time()
     dia = dia_trong_gb or (lambda: shutil.disk_usage(goc).free / 1e9)
     hang = []
+    qua_luot = nhat_ky.sql_ca_qua_luot(conn, "v.id")  # bản máy làm lại của lượt có ca: ca nằm ở kết quả cũ (plan khoanh-chạy-lại §3.6)
     for d in goc.iterdir():
         if not d.name.isdigit():
             continue
         vid = int(d.name)
-        r = conn.execute("""SELECT v.ket_thuc, v.bat_dau,
+        r = conn.execute(f"""SELECT v.ket_thuc, v.bat_dau,
               (SELECT ket_qua FROM tl_danh_gia g WHERE g.video_id = v.id ORDER BY luc DESC LIMIT 1) AS danh_gia,
-              (SELECT count(*) FROM tl_ca_khoanh c WHERE c.video_log_id = v.id) AS so_ca,
+              (SELECT count(*) FROM tl_ca_khoanh c WHERE c.video_log_id = v.id) + (0{qua_luot}) AS so_ca,
               (SELECT max(j.bo_qua_luc) FROM tl_job_video j WHERE j.video_log_id = v.id) AS bo_qua
             FROM tl_video v WHERE v.id = ?""", (vid,)).fetchone()
         hang.append((vid, d, r))

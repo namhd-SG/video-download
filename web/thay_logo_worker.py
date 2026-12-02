@@ -26,7 +26,7 @@ from pathlib import Path
 from typing import Callable
 
 from tiktok_music_downloader.thay_logo import ap_vao_bo, canh_relay, hang_doi, nhat_ky, nhip_relay, tai_len_phien, tu_ap_vao_bo
-from tiktok_music_downloader.thay_logo import de_khi_biet_bat, khoanh, soi_nhanh
+from tiktok_music_downloader.thay_logo import de_khi_biet_bat, khoanh, lam_lai, soi_nhanh
 from tiktok_music_downloader.thay_logo.hop_thu import HopThu
 
 # `hoc_mau_agy` / `nguon_khung` cần OpenCV. `web/app.py` import file này lúc khởi động, nên OpenCV chỉ được nạp KHI tính năng bật
@@ -159,6 +159,8 @@ class ThayLogoWorker:
             log.info("thay logo: quét khởi động %s", hang_doi.quet_khoi_dong(conn))
             log.info("thay logo: đè khi biết chỗ = %s (THAY_LOGO_DE_KHI_BIET=%r)", "BẬT" if de_khi_biet_bat(os.environ.get(
                 "THAY_LOGO_DE_KHI_BIET")) else "TẮT", os.environ.get("THAY_LOGO_DE_KHI_BIET"))
+            from web import thay_logo_lam_lai_worker  # nạp muộn: module đó import file này
+            thay_logo_lam_lai_worker.khoi_dong(self, conn)  # log cờ; cờ bật ⇒ quét lượt làm lại dở + dọn scratch `lam-lai-*`
         finally:
             conn.close()
         self._thread = threading.Thread(target=self._chay, name="thay-logo-worker", daemon=True)
@@ -346,7 +348,11 @@ class ThayLogoWorker:
             self._pha_1(conn)
             if not self.ram_du():
                 return "cho_ram"
-            return self._pha_2(conn)
+            kq = self._pha_2(conn)
+            if kq == "ranh" and lam_lai.khoanh_chay_lai_bat():  # pha 2b: máy làm lại với chỗ đã khoanh (chỉ khi pha 2 rảnh)
+                from web import thay_logo_lam_lai_worker
+                return thay_logo_lam_lai_worker.pha_2b(self, conn)
+            return kq
         finally:
             conn.close()
 
