@@ -73,3 +73,10 @@
 .sua-phim { margin-top: 14px; color: var(--text-muted); font-size: 13px; }
 .sua-cuoi { margin-top: 12px; }
 @media (max-width: 760px) { .sua-than { grid-template-columns: 1fr; } .lo-sua { margin: 8px 16px 24px; } }
+/* Phần "máy làm lại" của màn Sửa (thay-logo-sua-lam-lai.js; chỉ có khi máy chủ bật cờ) */
+.sua-lam-lai { margin-top: 12px; padding: 10px 12px; border-radius: 6px; border: 1px solid var(--border); }
+.sua-logo-dang { margin: 0 0 6px; font-weight: 600; }
+.sua-logo-ds { margin: 0 0 8px; padding-left: 18px; }
+.sua-logo-thieu { color: var(--warn); }
+.sua-lam-lai-ly-do { margin: 6px 0 0; color: var(--warn); }
+.sua-lam-lai-ly-do:empty { display: none; }
