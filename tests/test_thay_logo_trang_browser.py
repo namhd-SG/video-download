@@ -134,7 +134,7 @@ def _mo(br, goc, rong, theme="light"):
     p = ctx.new_page()
     loi_js: list[str] = []
     p.on("pageerror", lambda e: loi_js.append(str(e)))
-    mo_trang(p, f"{goc}/thay-logo.html", chan)
+    mo_trang(p, f"{goc}/thay-logo-cu.html", chan)
     # bộ A: 2 video xong chưa đánh giá ⇒ hộp duyệt; 1 máy đang làm; 1 không chắc; 1 lỗi. Bộ B: 2 video xếp hàng (+2 máy đang làm)
     p.wait_for_function("document.querySelectorAll('#tl-dang-lam .tl-muc').length === 3 && document.querySelector('#tl-duyet .tl-the-duyet') && document.querySelectorAll('#tl-bo-list .tl-bo-the').length === 2")
     # R-02b: khung xem kỹ chỉ hiện sau khi bấm một thẻ ở lưới "Chờ bạn duyệt"
@@ -268,7 +268,7 @@ def test_thu_muc_dau_ra_va_trang_thai_bo_theo_du_lieu_bo(may_chu, trinh_duyet):
     p = ctx.new_page()
     tra = json.dumps({"bo": [bo(3, "Bộ ba", 6, 6, 0, "ABCDEFGHIJK"), bo(2, "Bộ hai", 6, 6, 5), bo(1, "Bộ một", 30, 12, 2)]})
     p.route("**/api/thay-logo/bo", lambda r: r.fulfill(status=200, content_type="application/json", body=tra))
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.querySelectorAll('.tl-bo-the').length === 3")
     t = {n: p.locator(".tl-bo-the", has_text=n).inner_text() for n in ("Bộ một", "Bộ hai", "Bộ ba")}
     assert "Đang xử lý" in t["Bộ một"] and "12/30 đã thay" in t["Bộ một"] and "2 cần bạn xem" in t["Bộ một"]
@@ -318,7 +318,7 @@ def test_thu_vien_loi_bao_mot_dong_va_an_ten(may_chu, trinh_duyet):
             "anh_bia": None, "nen_tang": None, "so_box": 0, "danh_gia": None, "co_sheet": 0}
     body = json.dumps({"videos": [dong], "con_nua": False, "truoc_tiep": None, "thu_vien_loi": True})
     p.route("**/api/thay-logo/videos*", lambda r: r.fulfill(status=200, content_type="application/json", body=body))
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.querySelectorAll('#tl-khong-chac .tl-muc').length === 1")
     _mo_cot(p)
     assert "Không đọc được thư viện — tên video tạm ẩn." in p.locator("#tl-loc").inner_text()
@@ -345,7 +345,7 @@ def test_con_nua_dung_truoc_tiep(may_chu, trinh_duyet):
             {"videos": [dong(80)] if trang1 else [dong(70)], "con_nua": trang1, "truoc_tiep": 80 if trang1 else None, "thu_vien_loi": False}))
 
     p.route("**/api/thay-logo/videos*", tra)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.querySelectorAll('#tl-dang-lam .tl-muc').length === 1")
     p.locator(".tl-xem-them").click()
     p.wait_for_function("document.querySelectorAll('#tl-dang-lam .tl-muc').length === 2")
@@ -378,7 +378,7 @@ def test_cho_gan_nguon_nhap_cua_dot_sau(may_chu, trinh_duyet):
     ctx = trinh_duyet.new_context(viewport={"width": 1280, "height": 900})
     p = ctx.new_page()
     p.add_init_script("window.TL_TAB_NGUON = [{ id: 'link', giai: 'Giải thích của module', ve(hop, T) { hop.append(T.el('p', 'x', 'MODULE-LINK-DA-VE')); } }];")
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.querySelectorAll('#tl-tabs [role=tab]').length === 4")
     p.locator("#tl-tabs [role=tab]").nth(3).click()
     assert "MODULE-LINK-DA-VE" in p.locator("#tl-tab-link").inner_text() and p.locator("#tl-tab-thu-vien").is_hidden()
@@ -436,7 +436,7 @@ def test_danh_gia_khong_gui_trung_khi_dang_gui_phim_va_nut(may_chu, trinh_duyet,
         posts.append(vid)
         giu.append((vid, r))  # giữ phản hồi: đang "gửi"
     p.route("**/api/thay-logo/videos/*/danh-gia", danh_gia)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     _soi(p)
     p.wait_for_function("document.querySelector('#tl-duyet .tl-dem') && document.querySelector('#tl-duyet .tl-dem').textContent === '1 / 3' && !document.querySelector('.tl-dat').disabled")
     p.keyboard.press("d")
@@ -482,7 +482,7 @@ def test_video_da_cham_roi_hang_cho_ngay_va_phan_hoi_tai_cu_khong_dua_no_ve(may_
             _tra_json(r, _danh_sach(dong))  # luôn danh_gia = None
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, videos)
     p.route("**/api/thay-logo/videos/*/danh-gia", lambda r: r.fulfill(status=204))
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     _soi(p)
     p.wait_for_function("document.querySelector('#tl-duyet .tl-dem') && document.querySelector('#tl-duyet .tl-dem').textContent === '1 / 2' && !document.querySelector('.tl-dat').disabled")
     che_do["giu"] = True
@@ -509,7 +509,7 @@ def test_danh_gia_loi_noi_cau_thuong_va_gui_lai_duoc(may_chu, trinh_duyet, monke
         else:
             _tra_json(r, {"detail": "raw detail"}, cach)
     p.route("**/api/thay-logo/videos/*/danh-gia", danh_gia)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     _soi(p)
     p.wait_for_function("document.querySelector('.tl-dat') && !document.querySelector('.tl-dat').disabled")
     p.locator(".tl-dat").click()
@@ -529,7 +529,7 @@ def test_hang_cu_co_loi_text_ky_su_hien_cau_thuong(may_chu, trinh_duyet, monkeyp
     ds = [_dong_mo(30 + i, trang_thai="loi", loi_text=t) for i, t in enumerate(cu)] + [_dong_mo(40, trang_thai="loi", loi_text="Hết chỗ đĩa khi ghi video ra."),
                                                                                    _dong_mo(41, trang_thai="loi", loi_text=None)]
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach(ds)))
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.querySelectorAll('#tl-khong-lam .tl-muc').length === 6")
     _mo_cot(p)
     chu = p.locator("#tl-khong-lam").inner_text()
@@ -544,7 +544,7 @@ def test_hop_duyet_canh_bao_nen_xem_ky_chi_hien_cho_video_can_soi(may_chu, trinh
     """ĐỘT BIẾN: xoá dòng `if (T.soiKy(v)) {…}` ở hộp duyệt ⇒ ĐỎ; luôn hiện ⇒ ĐỎ ở video thứ hai."""
     ds = [_dong_mo(51, can_soi_ky=1, ten_video="Video cần soi"), _dong_mo(52, ten_video="Video thường")]
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach(ds)))
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     _soi(p)
     assert "Video cần soi" in p.locator("#tl-duyet h3").inner_text()
     assert p.locator(".tl-canh-bao").is_visible() and "Nên xem kỹ" in p.locator(".tl-canh-bao").inner_text()
@@ -596,7 +596,7 @@ def test_moc_cap_nhat_chi_nhich_khi_ca_bo_va_videos_ok(may_chu, trinh_duyet, hon
         else:
             _tra_json(r, {"detail": "raw"}, hong)
     p.route("**/api/thay-logo/videos*", videos)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.getElementById('tl-loi-tai').textContent.length > 0")
     chu = p.locator("#tl-loi-tai").inner_text()
     assert "Chưa tải được" in chu and str(hong) not in chu and "raw" not in chu
@@ -611,7 +611,7 @@ def test_moc_khong_nhich_khi_chi_bo_loi(may_chu, trinh_duyet):
     ctx = trinh_duyet.new_context(viewport={"width": 1280, "height": 900})
     p = ctx.new_page()
     p.route("**/api/thay-logo/bo", lambda r: _tra_json(r, {"detail": "x"}, 500))
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.getElementById('tl-loi-tai').textContent.length > 0")
     assert p.locator("#tl-do-tuoi").inner_text() == "⟳ …"
 
@@ -621,7 +621,7 @@ def test_het_phien_401_dung_poll(may_chu, trinh_duyet):
     ctx = trinh_duyet.new_context(viewport={"width": 1280, "height": 900})
     p = ctx.new_page()
     p.add_init_script("window.__ci = 0; const ci = window.clearInterval; window.clearInterval = (...a) => { window.__ci++; return ci(...a); };")
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.querySelectorAll('.tl-bo-the').length >= 2")
     assert p.evaluate("window.__ci") == 0
     p.route("**/api/thay-logo/bo", lambda r: _tra_json(r, {"detail": "x"}, 401))
@@ -645,7 +645,7 @@ def test_doi_loc_giua_luc_dang_tai_khong_hien_video_cua_loc_cu(may_chu, trinh_du
         else:
             _tra_json(r, _danh_sach(dong[None]))
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, videos, bo=[_bo_mo(1, "Bộ một"), _bo_mo(2, "Bộ hai")])
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.querySelectorAll('.tl-bo-the').length === 2")
     _soi(p)
     p.locator("button.tl-bo-chon[data-job='1']").click()  # lượt tải cho bộ 1: đang bay
@@ -679,7 +679,7 @@ def test_xem_them_bam_giua_luc_dang_tai_khong_bi_mat(may_chu, trinh_duyet, monke
         _tra_json(r, _danh_sach([_dong_mo(80, trang_thai="cho", ten_video="Video 80")] if trang1 else [_dong_mo(70, trang_thai="cho", ten_video="Video 70")],
                                 con_nua=trang1, truoc_tiep=80 if trang1 else None))
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, videos)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_selector(".tl-xem-them")
     _mo_cot(p)
     p.evaluate("void window.TL_taiLai()")
@@ -715,7 +715,7 @@ def test_ten_bo_la_html_hien_nguyen_van_khong_chay(may_chu, trinh_duyet, monkeyp
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach(ds)), bo=[_bo_mo(1, xau)])
     hop = []
     p.on("dialog", lambda d: (hop.append(d.message), d.dismiss()))
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.querySelectorAll('.tl-bo-the').length === 1")
     _soi(p)
     _mo_cot(p)
@@ -738,7 +738,7 @@ def _mo_bat(br, goc, monkeypatch):
     monkeypatch.setattr(app_mod, "worker_thay_logo", object())  # tính năng BẬT ⇒ trang mở khoá ô nhập và nút tạo
     ctx = br.new_context(viewport={"width": 1280, "height": 900})
     p = ctx.new_page()
-    mo_trang(p, f"{goc}/thay-logo.html", dem_mang_ngoai(ctx))
+    mo_trang(p, f"{goc}/thay-logo-cu.html", dem_mang_ngoai(ctx))
     p.wait_for_function("document.querySelectorAll('.tl-bo-the').length >= 2")
     return p
 
@@ -845,7 +845,7 @@ def test_luot_cua_ban_dai_tien_do_va_hen_gio_tra_ve_bo(may_chu, trinh_duyet, mon
     goi_ap = []
     p.route("**/api/thay-logo/bo/*/ap", lambda r: (goi_ap.append(r.request.url), r.fulfill(status=202, content_type="application/json",
                                                                                           body="{}")) if r.request.method == "POST" else r.fulfill(status=404))
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.querySelectorAll('#tl-bo-list .tl-bo-the').length === 3")
     the = p.locator("#tl-bo-list .tl-bo-the")
     t1, t2, t3 = (the.nth(i).inner_text() for i in range(3))
@@ -863,7 +863,7 @@ def test_luot_cua_ban_dai_tien_do_va_hen_gio_tra_ve_bo(may_chu, trinh_duyet, mon
 def test_cho_dinh_vi_duoi_15_phut_khong_bao_do(may_chu, trinh_duyet, monkeypatch):
     bo = [_luot(1, "Lượt A", tong=2, cho_dinh_vi_giay=600)]
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([])), bo=bo)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.querySelectorAll('#tl-bo-list .tl-bo-the').length === 1")
     assert "chưa phản hồi" not in p.locator("#tl-bo-list").inner_text()
 
@@ -878,7 +878,7 @@ def test_tra_ngay_loi_hien_duoi_dung_luot_va_khoa_khi_dang_gui(may_chu, trinh_du
     p.route("**/api/thay-logo/bo/*/ap", lambda r: r.fulfill(status=409, content_type="application/json",
                                                            body=json.dumps({"detail": "Bộ này đang có một lượt áp/hoàn tác khác chạy — đợi xong rồi thử lại."}))
             if r.request.method == "POST" else r.fulfill(status=404))
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.querySelectorAll('#tl-bo-list .tl-bo-the').length === 2")
     the = p.locator("#tl-bo-list .tl-bo-the")
     the.nth(1).get_by_role("button", name="Trả ngay").click()
@@ -894,7 +894,7 @@ def test_luot_cua_ban_chi_hien_2_luot_gan_nhat_va_luot_con_viec(may_chu, trinh_d
     bo = [_luot(6, "L6", **xong), _luot(5, "L5", **xong), _luot(4, "L4", **xong), _luot(3, "L3", **xong),
           _luot(2, "L2-cho-duyet", tong=1, xong=1, cho_duyet=1), _luot(1, "L1", **xong)]  # /bo trả mới nhất trước
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([])), bo=bo)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_selector("#tl-bo-list .tl-bo-the")
     ten = lambda: [t.split("\n")[0] for t in p.locator("#tl-bo-list .tl-bo-ten").all_inner_texts()]  # noqa: E731
     assert ten() == ["L6", "L5", "L2-cho-duyet"]
@@ -937,7 +937,7 @@ def test_khong_con_gi_de_thu_thi_khong_co_nut_thu_gon_va_ve_mac_dinh(may_chu, tr
     xong = dict(tong=1, xong=1, dat=1)
     bo = [_luot(3, "C", **xong), _luot(2, "B", **xong), _luot(1, "A", **xong)]
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([])), bo=bo)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_selector("#tl-bo-list .tl-bo-xem-them")
     p.locator("#tl-bo-list .tl-bo-xem-them").click()
     p.wait_for_function("document.querySelectorAll('#tl-bo-list .tl-bo-the').length === 3")
@@ -958,7 +958,7 @@ def test_luot_xong_con_nut_hanh_dong_van_luon_hien(may_chu, trinh_duyet, monkeyp
           _luot(2, "L2-tra-ngay", nguon_kieu="vao_bo", tu_ap_luc=time.time() + 240, da_tra_bo=0, **xong),
           _luot(1, "L1", **xong)]
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([])), bo=bo)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_selector("#tl-bo-list .tl-bo-xem-them")
     ten = [t.split("\n")[0] for t in p.locator("#tl-bo-list .tl-bo-ten").all_inner_texts()]
     assert ten == ["L5", "L4", "L3-tao-bo", "L2-tra-ngay"]
@@ -969,13 +969,13 @@ def test_luot_xong_con_nut_hanh_dong_van_luon_hien(may_chu, trinh_duyet, monkeyp
 def test_it_luot_thi_khong_co_nut_xem_them(may_chu, trinh_duyet, monkeypatch):
     bo = [_luot(2, "A", tong=1, xong=1), _luot(1, "B", tong=1, xong=1)]
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([])), bo=bo)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_function("document.querySelectorAll('#tl-bo-list .tl-bo-the').length === 2")
     assert p.locator("#tl-bo-list .tl-bo-xem-them").count() == 0
 
 
 def test_link_luot_tu_tin_discord_mo_thang_luot_do(may_chu, trinh_duyet, monkeypatch):
-    """Tin Discord báo video kẹt dẫn `…/thay-logo.html?luot=<job_id>` ⇒ trang lọc sẵn đúng lượt: thẻ sáng, ô "Bộ" chọn sẵn, /videos gọi
+    """Tin Discord báo video kẹt dẫn `…/thay-logo-cu.html?luot=<job_id>` ⇒ trang lọc sẵn đúng lượt: thẻ sáng, ô "Bộ" chọn sẵn, /videos gọi
     kèm job_id. Lượt cũ (thứ 3) vẫn hiện vì đang lọc. ĐỘT BIẾN bỏ đọc tham số `luot` ⇒ ĐỎ."""
     xong = dict(tong=1, xong=1, dat=1)
     goi = []
@@ -985,7 +985,7 @@ def test_link_luot_tu_tin_discord_mo_thang_luot_do(may_chu, trinh_duyet, monkeyp
         _tra_json(r, _danh_sach([]))
     bo = [_luot(3, "L3", **xong), _luot(2, "L2", **xong), _luot(1, "L1", **xong)]
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, videos, bo=bo)
-    p.goto(f"{may_chu}/thay-logo.html?luot=1")
+    p.goto(f"{may_chu}/thay-logo-cu.html?luot=1")
     p.wait_for_selector("#tl-bo-list .tl-bo-the.on")
     assert p.locator("#tl-bo-list .tl-bo-the.on .tl-bo-ten").inner_text().split("\n")[0] == "L1"
     assert p.locator("#tl-loc-bo").input_value() == "1"
@@ -999,6 +999,6 @@ def test_link_luot_rac_thi_khong_loc(may_chu, trinh_duyet, monkeypatch):
         goi.append(r.request.url)
         _tra_json(r, _danh_sach([]))
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, videos, bo=[_luot(1, "L1", tong=1, xong=1, dat=1)])
-    p.goto(f"{may_chu}/thay-logo.html?luot=0x1")  # Number("0x1") = 1: thiếu kiểm "chỉ chữ số" sẽ lọc nhầm L1
+    p.goto(f"{may_chu}/thay-logo-cu.html?luot=0x1")  # Number("0x1") = 1: thiếu kiểm "chỉ chữ số" sẽ lọc nhầm L1
     p.wait_for_selector("#tl-bo-list .tl-bo-the")
     assert p.locator("#tl-bo-list .tl-bo-the.on").count() == 0 and goi and "job_id" not in goi[0]

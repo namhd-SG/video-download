@@ -93,9 +93,14 @@ def test_trang_that_qua_mount_moi_css_js_noi_bo_deu_co_v(tinh, duong, ten):
 
 
 def test_thay_logo_html_tro_dung_css_va_tab_link(tinh):
-    ra = tinh.get("/thay-logo.html").content.decode()
-    assert re.search(r'href="thay-logo\.css\?v=[0-9a-f]{10}"', ra)
-    assert re.search(r'src="thay-logo-tab-link\.js\?v=[0-9a-f]{10}"', ra)
+    """Studio (/thay-logo.html) VÀ trang cũ (/thay-logo-cu.html): mọi css/js nội bộ có ?v= (ĐP-91 02/12: kể cả thay-logo-studio-*)."""
+    for duong in ("/thay-logo.html", "/thay-logo-cu.html"):
+        ra = tinh.get(duong).content.decode()
+        assert re.search(r'href="thay-logo\.css\?v=[0-9a-f]{10}"', ra), duong
+        assert re.search(r'src="thay-logo-tab-link\.js\?v=[0-9a-f]{10}"', ra), duong
+    studio = tinh.get("/thay-logo.html").content.decode()
+    tep = re.findall(r'(?:href|src)="(thay-logo-studio-[a-z-]+\.(?:css|js))(\?v=[0-9a-f]{10})?"', studio)
+    assert len(tep) >= 8 and all(v for _, v in tep), tep
 
 
 def test_trinh_duyet_giu_html_cu_van_nhan_ban_moi_khong_304(tinh):

@@ -5,12 +5,16 @@
   "use strict";
   const T = window.TL, { $, el, goi } = T;
 
+  // Chốt: chỉ tự chạy (theme, tải /bo) trên trang riêng thay-logo-lo.html (có #lo-chon-lo).
+  // Studio nạp file này chỉ để màn Sửa dùng window.TL_LO ⇒ không gắn sự kiện/gọi API thừa.
+  const TU_CHAY = !!document.getElementById("lo-chon-lo");
+
   // Theme: cùng khoá + cùng hành vi với trang cũ (thay-logo.js:7-14) — trang cũ phải giữ nguyên nên chép, không dời.
   const THEME_KEY = "videodl-theme";
   const apTheme = (t) => (t === "light" || t === "dark") ? document.documentElement.setAttribute("data-theme", t)
                                                         : document.documentElement.removeAttribute("data-theme");
-  try { apTheme(localStorage.getItem(THEME_KEY)); } catch (_) { /* không có storage: theo hệ thống */ }
-  $("theme-toggle").addEventListener("click", () => {
+  if (TU_CHAY) try { apTheme(localStorage.getItem(THEME_KEY)); } catch (_) { /* không có storage: theo hệ thống */ }
+  if (TU_CHAY) $("theme-toggle").addEventListener("click", () => {
     const cur = document.documentElement.getAttribute("data-theme") || (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
     const moi = cur === "dark" ? "light" : "dark";
     apTheme(moi);
@@ -279,5 +283,5 @@
 
   // Dùng chung với màn Sửa (thay-logo-sua.js) + test đọc phân nhóm trực tiếp.
   window.TL_LO = { nhom, demDoan, api, json, veDai, mmss, giayCua, baoLoi };
-  batDau();
+  if (TU_CHAY) batDau();
 })();

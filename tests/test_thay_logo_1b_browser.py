@@ -150,7 +150,7 @@ def _mo(br, goc, rong=1280, truoc=None):
     p = ctx.new_page()
     loi_js: list[str] = []
     p.on("pageerror", lambda e: loi_js.append(str(e)))
-    mo_trang(p, f"{goc}/thay-logo.html", dem_mang_ngoai(ctx))
+    mo_trang(p, f"{goc}/thay-logo-cu.html", dem_mang_ngoai(ctx))
     # R-02b: khung xem kỹ chỉ hiện sau khi bấm một thẻ ở lưới "Chờ bạn duyệt" ⇒ chờ lưới 2 thẻ, bấm thẻ đầu rồi mới chờ khung + hàng duyệt
     p.wait_for_function("document.querySelectorAll('#tl-duyet .tl-the-duyet').length === 2")
     p.locator("#tl-duyet .tl-the-anh").first.click()
@@ -522,7 +522,7 @@ def test_chi_video_tu_bo_thi_post_khong_mang_dich_khac(may_chu, trinh_duyet):
 def test_anh_trang_that_khong_cuon_ngang(may_chu, trinh_duyet, rong, theme):
     ctx = trinh_duyet.new_context(viewport={"width": rong, "height": 900}, color_scheme=theme)
     p = ctx.new_page()
-    mo_trang(p, f"{may_chu}/thay-logo.html", dem_mang_ngoai(ctx))
+    mo_trang(p, f"{may_chu}/thay-logo-cu.html", dem_mang_ngoai(ctx))
     p.wait_for_selector("#tl-tab-bo [data-ngay='']")
     p.locator("#tl-tab-bo [data-ngay='']").click()
     p.wait_for_selector("#tl-tab-bo .tl-vb-nhom")

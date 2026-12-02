@@ -58,7 +58,7 @@ def test_bang_ly_do_khop_ma_loi_va_moi_ly_do_co_loi_thuong(may_chu, trinh_duyet,
     for mau in LY_DO_LOI[:7] + ["cụm chỉ có"]:
         assert mau.split(" (")[0].split(" 1 ")[0] in GOC, f"lõi không còn chuỗi {mau!r}: sửa LY_DO_MAY"
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([])))
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     _mo_cot(p)
     p.wait_for_function("window.TL && typeof window.TL.lyDoDeHieu === 'function'")
     for mau in LY_DO_LOI:
@@ -75,7 +75,7 @@ def test_the_khong_chac_co_ly_do_thuong_link_goc_va_anh_lon(may_chu, trinh_duyet
     v = _dong_mo(41, trang_thai="cho_nguoi", so_box=5, co_truoc=1, ly_do_may=ly, ten_video="Test 03_12.mp4")
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([v])), bo=[_luot(1, "Bộ thử", tong=1, cho_nguoi=1)])
     p.route("**/api/thay-logo/videos/41/khung/*", _anh_jpg)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     _mo_cot(p)
     p.wait_for_function("document.querySelectorAll('#tl-khong-chac .tl-muc').length === 1 && document.querySelector('#tl-khong-chac img.tl-truoc-nho')")
     k = p.locator("#tl-khong-chac")
@@ -97,7 +97,7 @@ def test_khong_chac_video_da_don_khong_co_link_goc(may_chu, trinh_duyet, monkeyp
     """File nguồn đã dọn (`da_don`) ⇒ không dựng link gốc chết; lý do vẫn hiện."""
     v = _dong_mo(42, trang_thai="cho_nguoi", so_box=0, da_don=1, ly_do_may="không có box mồi nào dùng được")
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([v])))
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     _mo_cot(p)
     p.wait_for_function("document.querySelectorAll('#tl-khong-chac .tl-muc').length === 1")
     k = p.locator("#tl-khong-chac")
@@ -106,7 +106,7 @@ def test_khong_chac_video_da_don_khong_co_link_goc(may_chu, trinh_duyet, monkeyp
 
 def _mo_luot(br, goc, monkeypatch, bo, videos=()):
     p = _trang_gia(br, goc, monkeypatch, lambda r: _tra_json(r, _danh_sach(list(videos))), bo=bo)
-    p.goto(f"{goc}/thay-logo.html")
+    p.goto(f"{goc}/thay-logo-cu.html")
     _mo_cot(p)
     p.wait_for_function(f"document.querySelectorAll('#tl-bo-list .tl-bo-the').length === {min(len(bo), 2)}")
     return p, p.locator("#tl-bo-list .tl-bo-the")
@@ -153,7 +153,7 @@ def test_luot_khong_lam_duoc_va_da_bo_qua_khong_bi_ghim_con_khong_chac_thi_ghim(
     bo = [_luot(5, "Mới 1", tong=1, xong=1, dat=1), _luot(4, "Mới 2", tong=1, xong=1, dat=1),
           _luot(3, "Đã bỏ qua cũ", tong=1, bo_qua=1), _luot(2, "Toàn lỗi cũ", tong=2, loi=2), _luot(1, "Không chắc cũ", tong=1, cho_nguoi=1)]
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([])), bo=bo)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     _mo_cot(p)
     p.wait_for_function("document.querySelectorAll('#tl-bo-list .tl-bo-the').length === 3")
     chu = p.locator("#tl-bo-list").inner_text()
@@ -176,7 +176,7 @@ def test_khoi_da_cham_hien_dat_hong_va_chip_loc_dan_toi_khoi(may_chu, trinh_duye
     hong = _dong_mo(72, danh_gia="hong", drive_file_id_ra="OUTHONG" + "y" * 13, ten_video="Video hỏng")
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([dat, hong])),
                    bo=[_luot(1, "Bộ thử", tong=2, xong=2, dat=1, hong=1, thu_muc_ra_id="THUMUC" + "z" * 14)])
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     _mo_cot(p)
     p.wait_for_function("document.querySelectorAll('#tl-da-cham .tl-muc').length === 2")
     k = p.locator("#tl-da-cham")
@@ -214,7 +214,7 @@ def test_bo_qua_mot_cham_chuyen_the_sang_da_cham_va_hoan_tac_tra_lai(may_chu, tr
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([v])), bo=[_luot(1, "Bộ thử", tong=1, cho_nguoi=1)])
     goi = []
     p.route("**/api/thay-logo/videos/81/bo-qua**", lambda r: (goi.append(r.request.url.split("/videos/81/")[1]), r.fulfill(status=204)))
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     _mo_cot(p)
     p.wait_for_function("document.querySelectorAll('#tl-khong-chac .tl-muc').length === 1")
     p.locator("#tl-khong-chac").get_by_role("button", name="Bỏ qua video này (giữ bản gốc)").click()
@@ -240,7 +240,7 @@ def test_chip_da_bo_qua_va_trang_thai_luot_tron(may_chu, trinh_duyet, monkeypatc
     kc = _dong_mo(93, job_id=1, ten_bo="Trộn", trang_thai="cho_nguoi", so_box=2, ten_video="Video còn không chắc")
     bo = [_luot(2, "Đã bỏ hết", tong=1, bo_qua=1), _luot(1, "Trộn", tong=2, xong=1, dat=1, cho_nguoi=1)]
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([da_bo, dat, kc])), bo=bo)
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     _mo_cot(p)
     p.wait_for_function("document.querySelectorAll('#tl-bo-list .tl-bo-the').length === 2 && document.querySelectorAll('#tl-da-cham .tl-muc').length === 2")
     the = p.locator("#tl-bo-list .tl-bo-the")

@@ -66,7 +66,7 @@ def _trang(br, goc, monkeypatch, ket_qua, *, theme="light", rong=1280, email=EMA
         p.route("**/api/thay-logo/bo", lambda r: _tra_json(r, {"bo": bo}))
     p.route("**/api/thay-logo/kiem-link", kiem_link)
     p.route("**/api/thay-logo/jobs", jobs)
-    mo_trang(p, f"{goc}/thay-logo.html", dem_mang_ngoai(ctx))
+    mo_trang(p, f"{goc}/thay-logo-cu.html", dem_mang_ngoai(ctx))
     p.wait_for_function("document.querySelectorAll('#tl-tabs [role=tab]').length === 4")
     p.locator("#tl-tabs [role=tab]").nth(3).click()
     p.wait_for_selector("#tl-o-link")

@@ -25,7 +25,7 @@ def _thu_tu_script(trang: str) -> list[str]:
     return _THE_SCRIPT.findall((STATIC / trang).read_text(encoding="utf-8"))
 
 
-@pytest.mark.parametrize("trang", ["index.html", "settings.html", "thay-logo.html", "huong-dan.html"])
+@pytest.mark.parametrize("trang", ["index.html", "settings.html", "thay-logo.html", "thay-logo-cu.html", "huong-dan.html"])
 def test_tep_dung_vdchung_nap_sau_chung_tien_ich(trang):
     """Mọi tệp JS trỏ tới `window.VDChung` / `window.ChiaCumVe` phải đứng SAU tệp định nghĩa nó trong cùng trang."""
     ds = _thu_tu_script(trang)

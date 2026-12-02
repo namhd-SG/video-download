@@ -146,7 +146,7 @@ def _mo(br, goc):
     p = ctx.new_page()
     loi_js: list[str] = []
     p.on("pageerror", lambda e: loi_js.append(str(e)))
-    mo_trang(p, f"{goc}/thay-logo.html", dem_mang_ngoai(ctx))
+    mo_trang(p, f"{goc}/thay-logo-cu.html", dem_mang_ngoai(ctx))
     p.wait_for_selector(f'.tl-bo-chon[data-job="{_SAN["job"]}"]')
     return p, loi_js
 

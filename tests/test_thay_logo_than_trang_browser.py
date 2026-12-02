@@ -14,7 +14,7 @@ def _trang_moi(br, goc, rong=1280):
     """Trang vừa mở, CHƯA bấm gì (khác `_mo`: không mở khung xem kỹ, không mở nhóm cột dưới)."""
     ctx = br.new_context(viewport={"width": rong, "height": 900})
     p = ctx.new_page()
-    mo_trang(p, f"{goc}/thay-logo.html", dem_mang_ngoai(ctx))
+    mo_trang(p, f"{goc}/thay-logo-cu.html", dem_mang_ngoai(ctx))
     p.wait_for_function("document.querySelectorAll('#tl-duyet .tl-the-duyet').length === 2 && document.querySelectorAll('.tl-khoi-tog').length === 4")
     return p
 
@@ -129,7 +129,7 @@ def test_nut_truoc_sau_chi_hien_khi_luoi_the_duyet_tran(may_chu, trinh_duyet, mo
         ds = [_dong_mo(60 + i) for i in range(so)]
         p = _trang_gia(trinh_duyet, may_chu, monkeypatch, (lambda d: lambda r: _tra_json(r, _danh_sach(d)))(ds))
         p.set_viewport_size({"width": rong, "height": 900})
-        p.goto(f"{may_chu}/thay-logo.html")
+        p.goto(f"{may_chu}/thay-logo-cu.html")
         p.wait_for_selector("#tl-duyet .tl-the-duyet")
         assert p.locator("#tl-duyet .tl-nav").first.is_visible() is hien, (so, rong)
 
@@ -140,7 +140,7 @@ def test_nut_sau_luot_qua_8_the_khong_mat_giua_chung(may_chu, trinh_duyet, monke
     ds = [_dong_mo(60 + i) for i in range(8)]
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach(ds)))
     p.set_viewport_size({"width": 390, "height": 900})
-    p.goto(f"{may_chu}/thay-logo.html")
+    p.goto(f"{may_chu}/thay-logo-cu.html")
     p.wait_for_selector("#tl-duyet .tl-the-duyet")
     sau = p.locator('#tl-duyet .tl-nav[aria-label="Video sau"]')
     for buoc in range(1, 10):  # lần 1 mở thẻ 1, lần 8 tới thẻ 8, lần 9 quay về thẻ 1
