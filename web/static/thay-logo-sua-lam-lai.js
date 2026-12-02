@@ -10,7 +10,7 @@
   // Trạng thái lượt làm lại (`lam_lai.trang_thai` của /videos và /dai) ⇒ lời hiện. Dùng chung với Studio.
   const NHAN = {
     cho: "Đã ghi, chờ máy làm lại", dang: "Máy đang làm lại",
-    xong: "Máy đã làm lại xong", truot: "Máy chưa làm được · khoanh khung khác",
+    xong: "Máy đã làm lại xong", truot: "Chưa làm được · logo mờ hoặc khoanh lệch",
   };
   const DA_KHOANH = "Đã khoanh · mở Khoanh để làm lại";  // có ca chờ nhưng chưa bấm Làm lại
 

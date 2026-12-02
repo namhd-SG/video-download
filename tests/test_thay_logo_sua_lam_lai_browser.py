@@ -191,7 +191,7 @@ def test_nhac_studio_theo_luot_lam_lai(may_chu, trinh_duyet):  # noqa: F811
         TL_LAM_LAI.nhacStudio({id: 1, lam_lai: {trang_thai: 'truot'}}, 2),
         TL_LAM_LAI.nhacStudio({id: 1, lam_lai: {trang_thai: 'dang'}}, 0),
     ]""")
-    assert kq == [None, None, "Đã khoanh · mở Khoanh để làm lại", "Máy chưa làm được · khoanh khung khác", "Máy đang làm lại"]
+    assert kq == [None, None, "Đã khoanh · mở Khoanh để làm lại", "Chưa làm được · logo mờ hoặc khoanh lệch", "Máy đang làm lại"]
     for chu in kq[2:]:
         assert len(chu.replace("·", " ").replace(",", " ").split()) <= 8  # nhãn ≤8 từ
     assert not loi_js
