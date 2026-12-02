@@ -13,7 +13,7 @@
   const NHAC = {
     chua_chac: "Chưa chắc chỗ logo", khong_thay: "Không thấy logo",
     loi: "Không làm được · giữ bản gốc", cham: "Máy xem chậm",
-    da_khoanh: "Đã ghi, chờ máy làm lại",  // ĐP-91: khoanh hiện chỉ ghi ca, chưa có máy chạy lại — không hứa xong
+    da_khoanh: "Đã ghi khoanh · chưa tự sửa lại",  // khoanh hiện CHỈ ghi ca (POST /khoanh), chưa có máy chạy lại (plan khoanh-chay-lai) — không hứa
   };
   const NGUON_TEN = { drive: "Thư viện", may: "Tải từ máy", link: "Link Drive", vao_bo: "Bộ tự tìm", nhieu: "Nhiều nguồn" };
 

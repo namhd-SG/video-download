@@ -236,7 +236,7 @@
     const zoom = el("div", "sua-zoom"); zoom.id = "sua-zoom"; zoom.append(zAnh, lopZ);
     const zChu = el("p", "lo-phu"); zChu.id = "sua-zoom-chu";
     const buoc = el("ol", "sua-buoc");
-    for (const s of ["Kéo chuột trên ảnh để khoanh phần logo cũ còn lộ (có thể khoanh nhiều chỗ).", "Bấm \"Lưu chỗ khoanh\" — máy ghi lại để học và sửa ở bước sau.",
+    for (const s of ["Kéo chuột trên ảnh để khoanh phần logo cũ còn lộ (có thể khoanh nhiều chỗ).", "Bấm \"Lưu chỗ khoanh\" — máy chỉ ghi lại; tự sửa theo chỗ khoanh có ở bản sau.",
       "Sang chỗ kế (Shift+L), hết chỗ thì bấm Xong."]) buoc.append(el("li", "", s));
     const hang = el("div", "sua-nut");
     const xem2 = nut("sua-xem-2", "Xem 2 giây"); xem2.disabled = true; xem2.title = "Có ở bước sau (phát video) — hiện dùng J/L để xem từng khung.";

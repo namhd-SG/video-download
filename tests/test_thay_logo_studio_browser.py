@@ -13,7 +13,20 @@ from trinh_duyet_khong_mang import ARGS_CHAN_MANG, dem_mang_ngoai, mo_trang
 from tiktok_music_downloader.thay_logo import hang_doi, nhat_ky
 from web import app as app_mod
 
-from studio_seed_thay_logo import _PNG_1PX, NGUOI, _seed_video, _them_lo  # noqa: E402
+from studio_seed_thay_logo import _PNG_1PX, NGUOI, VIDEO_THAT, _seed_video, _them_lo  # noqa: E402
+
+# 4 video thư viện thêm (ngoài Clip 1–2 dùng cho bước tạo lô) để lô "Cần bạn" hiện tên thật thay vì "không còn trong thư viện".
+TEN_LO_CAN_BAN = ["Clip 3", "Clip 4", "Clip 5", "Clip 6"]
+ID_LO_CAN_BAN = [f"DRIVEFILE{i}23456" for i in range(3, 7)]
+
+
+def _bia() -> bytes:
+    """Ảnh bìa: khung thật của STUDIO_VIDEO_THAT (chỉ khi chụp ảnh soát), không thì PNG 1px."""
+    if not VIDEO_THAT:
+        return _PNG_1PX
+    import cv2
+    c = cv2.VideoCapture(VIDEO_THAT); c.set(cv2.CAP_PROP_POS_FRAMES, 30); ok, f = c.read(); c.release()
+    return cv2.imencode(".png", cv2.resize(f, (180, int(f.shape[0] * 180 / f.shape[1]))))[1].tobytes() if ok else _PNG_1PX
 
 
 @pytest.fixture
@@ -26,8 +39,8 @@ def may_chu():
         pytest.skip("không có ffmpeg")
     tmp = Path(tempfile.mkdtemp(prefix="videodl-studio-"))
     models.init_db(tmp / "jobs.db")
-    jt = models.create_job(tmp / "jobs.db", "https://x/a", 2, NGUOI, nen_tang="tiktok")  # thư viện thật của NGUOI (POST /jobs kiểm quyền)
-    for i in (1, 2):
+    jt = models.create_job(tmp / "jobs.db", "https://x/a", 6, NGUOI, nen_tang="tiktok")  # thư viện thật của NGUOI (POST /jobs kiểm quyền)
+    for i in range(1, 7):
         models.record_video(tmp / "jobs.db", jt, f"v{i}", f"https://x/{i}", title=f"Clip {i}", drive_file_id=f"DRIVEFILE{i}23456")
     conn = nhat_ky.mo(tmp / "thay_logo_log.db")
     hang_doi.khoi_tao(conn); conn.close()
@@ -73,7 +86,8 @@ def _mo(br, goc, query=""):
          if m.type == "error" and "Failed to load resource" not in m.text else None)
     # Lỗi tải tài nguyên ghi kèm URL (console chỉ nói "404" không rõ file nào); bỏ host ngoài bị chặn (font).
     p.on("response", lambda r: loi.append(f"http {r.status}: {r.url}") if r.status >= 400 and "127.0.0.1" in r.url else None)
-    p.route("**/thumbs/*", lambda r: r.fulfill(status=200, content_type="image/png", body=_PNG_1PX))  # bìa video thư viện giả
+    bia = _bia()
+    p.route("**/thumbs/*", lambda r: r.fulfill(status=200, content_type="image/png", body=bia))  # bìa video thư viện giả
     p.route("**/api/thay-logo/logo.png", lambda r: r.fulfill(status=200, content_type="image/png", body=_PNG_1PX))
     p.route("**/api/thay-logo/tai-len/bat", lambda r: r.fulfill(status=200, json={"bat": True}))
     p.route("**/api/thay-logo/tai-len/cua-toi", lambda r: r.fulfill(status=200, json={"phien": []}))
@@ -102,7 +116,7 @@ def test_luong_studio_m01_den_m09(may_chu, trinh_duyet):
     _chup(p, "M01")
     # Tạo lô qua POST /api/thay-logo/jobs THẬT (thư viện thật trong jobs.db) — không giả lập route.
     p.get_by_role("tab", name="Thư viện của bạn").click()
-    for cb in p.locator('#tl-tab-thu-vien input[type="checkbox"]').all():
+    for cb in p.locator('#tl-tab-thu-vien input[type="checkbox"]').all()[:2]:  # Clip 1–2; Clip 3–6 dành cho lô "Cần bạn"
         cb.check()
     p.locator("#tl-tao").click(); p.wait_for_function("TL_STUDIO.S.jobId && TL_STUDIO.S.videos.length === 2")
     jid_moi = p.evaluate("TL_STUDIO.S.jobId")
@@ -119,16 +133,18 @@ def test_luong_studio_m01_den_m09(may_chu, trinh_duyet):
         {"tt": "cho_nguoi", "so_box": 2, "ly_do": "1/2 watermark: [cụm 1] nhảy loạn"},
         {"tt": "cho_nguoi", "so_box": 0, "ly_do": "không có box mồi nào dùng được"},
         {"tt": "loi"}, {"tt": "xong", "can_soi": True},
-    ])
+    ], file_ids=ID_LO_CAN_BAN)
     p.evaluate(f"TL_STUDIO.chonBo({j4})"); p.wait_for_selector("#st-b3 >> text=Còn 2 việc cần bạn")
     b3 = p.locator("#st-b3").inner_text()
     assert all(s in b3 for s in ("Chưa chắc chỗ logo", "Không thấy logo", "Không làm được · giữ bản gốc"))
     assert "watermark" not in b3.lower() and "cụm" not in b3.lower()
+    assert all(t in b3 for t in TEN_LO_CAN_BAN[:3]) and "không còn trong thư viện" not in b3  # tên thật từ thư viện
     _chup(p, "M04")
     p.locator(f'#st-b3 [data-vid="{vids4[1]}"] >> text=Bỏ qua').click(); p.wait_for_selector("#st-b3 >> text=Còn 1 việc cần bạn")
     p.locator(f'#st-b3 [data-vid="{vids4[1]}"] >> text=Hoàn tác').click(); p.wait_for_selector("#st-b3 >> text=Còn 2 việc cần bạn")
     p.locator(f'#st-b3 [data-vid="{vids4[0]}"] >> text=Khoanh').click()
     p.wait_for_function("!document.getElementById('lo-sua').hidden && window.TL_SUA && TL_SUA.trangThai()")
+    p.wait_for_function("(a => a && a.complete && a.naturalWidth > 0)(document.getElementById('sua-anh'))")  # khung /khung-tai tải xong
     _chup(p, "M05"); assert loi == []
     # M06 + M07 + M08 (Đạt cả lô -> Drive) + M09 (Máy xem chậm)
     p2, loi2 = _mo(trinh_duyet, goc, f"?luot={j4}")
