@@ -21,7 +21,7 @@ import logging
 import time
 from typing import Callable, Iterable
 
-from tiktok_music_downloader.thay_logo import ap_vao_bo
+from tiktok_music_downloader.thay_logo import ap_vao_bo, lam_lai
 
 log = logging.getLogger(__name__)
 
@@ -33,11 +33,12 @@ CREATE TABLE IF NOT EXISTS tl_tu_ap_moc (khoa TEXT PRIMARY KEY, gia_tri REAL NOT
 """
 
 # Lượt "Đã vào bộ": cột `nguon` là JSON `sort_keys=True` (`hang_doi.tao_job`) ⇒ chuỗi `"kieu": "vao_bo"` có khuôn cố định. Dùng
-# `instr`, không `LIKE` (`_` trong "vao_bo" là ký tự đại diện của LIKE).
+# `instr`, không `LIKE` (`_` trong "vao_bo" là ký tự đại diện của LIKE). `{moc_lam_lai}`/`{chan_lam_lai}` chỉ có nội dung khi cờ
+# khoanh-chạy-lại BẬT (`_ve_lam_lai`); cờ tắt ⇒ câu SQL y như trước.
 _SQL_UNG_VIEN = """
 SELECT j.id AS job_id, j.nguoi_tao,
        -- `max(a, b)` HAI tham số là hàm THƯỜNG (theo dòng) ⇒ bọc `max(...)` MỘT tham số bên ngoài để gộp trên MỌI video của lượt.
-       max(max(coalesce((SELECT max(d.luc) FROM tl_danh_gia d WHERE d.video_id = v.video_log_id), 0), v.cap_nhat_luc)) AS moc
+       max(max(coalesce((SELECT max(d.luc) FROM tl_danh_gia d WHERE d.video_id = v.video_log_id), 0), v.cap_nhat_luc{moc_lam_lai})) AS moc
 FROM tl_job j JOIN tl_job_video v ON v.job_id = j.id
 WHERE j.tao_luc >= (SELECT gia_tri FROM tl_tu_ap_moc WHERE khoa = 'bat_dau')
   AND NOT EXISTS (SELECT 1 FROM tl_tu_ap_da_xet x WHERE x.job_id = j.id)
@@ -46,8 +47,17 @@ GROUP BY j.id
 HAVING sum(instr(v.nguon, '"kieu": "vao_bo"') > 0) > 0
    AND sum(v.trang_thai IN ('cho', 'cho_agy', 'dang_chay')) = 0
    AND sum(v.trang_thai = 'xong' AND (SELECT ket_qua FROM tl_danh_gia d WHERE d.video_id = v.video_log_id ORDER BY luc DESC LIMIT 1) IS NULL) = 0
-   AND sum(v.trang_thai = 'xong' AND (SELECT ket_qua FROM tl_danh_gia d WHERE d.video_id = v.video_log_id ORDER BY luc DESC LIMIT 1) = 'dat') > 0
+   AND sum(v.trang_thai = 'xong' AND (SELECT ket_qua FROM tl_danh_gia d WHERE d.video_id = v.video_log_id ORDER BY luc DESC LIMIT 1) = 'dat') > 0{chan_lam_lai}
 """
+
+
+def _ve_lam_lai() -> dict[str, str]:
+    """Cờ khoanh-chạy-lại bật (plan §3.4): lượt có video đang chờ/đang làm lại KHÔNG được tự áp (video `cho_nguoi` đang làm lại có thể
+    thành `xong`); mốc chờ tính cả lúc lượt làm lại kết thúc. Cờ tắt ⇒ hai vế rỗng."""
+    if not lam_lai.khoanh_chay_lai_bat():
+        return {"moc_lam_lai": "", "chan_lam_lai": ""}
+    return {"moc_lam_lai": ", coalesce(v.lam_lai_xong_luc, 0)",
+            "chan_lam_lai": "\n   AND sum(v.lam_lai_luc IS NOT NULL AND v.lam_lai_xong_luc IS NULL) = 0"}
 
 
 def khoi_tao(conn) -> None:
@@ -72,7 +82,7 @@ def moc_cac_luot(conn, job_ids: Iterable[int] | None = None) -> dict[int, tuple[
     ids = None if job_ids is None else list(job_ids)
     loc = "" if ids is None else f"\n  AND j.id IN ({','.join('?' * len(ids))})"
     return {r["job_id"]: (r["nguoi_tao"], float(r["moc"] or 0))
-            for r in conn.execute(_SQL_UNG_VIEN.format(loc_job=loc), ids or [])}
+            for r in conn.execute(_SQL_UNG_VIEN.format(loc_job=loc, **_ve_lam_lai()), ids or [])}
 
 
 def luot_den_han(conn, bay_gio: float, cho: float | None = None) -> list[tuple[int, str]]:

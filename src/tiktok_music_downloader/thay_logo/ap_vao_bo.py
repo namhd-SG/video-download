@@ -21,6 +21,7 @@ import threading
 import time
 from typing import Callable
 
+from tiktok_music_downloader.thay_logo import lam_lai
 from tiktok_music_downloader.thay_logo.drive_tl import MIME_THU_MUC, DriveTL, DriveTLKhongQuyen, DriveTLKhongThay, ly_do_creative
 from tiktok_music_downloader.thay_logo.thu_muc_bo import CongCreativeCam
 
@@ -197,6 +198,10 @@ def dat_lich_ap(conn, job_id: int, email: str, chu_cua: Callable[[list[str]], di
         raise LoiAp(403, "chỉ người tạo lượt được áp vào bộ")
     conn.execute("BEGIN IMMEDIATE")
     try:
+        if lam_lai.khoanh_chay_lai_bat() and conn.execute(
+                f"SELECT 1 FROM tl_job_video WHERE job_id=? AND {lam_lai.SQL_DANG_GIU} LIMIT 1", (job_id,)).fetchone():
+            # Video `cho_nguoi` đang chờ/đang làm lại có thể thành `xong` — áp bây giờ là áp thiếu (plan khoanh-chạy-lại §3.4). Tự hết.
+            raise LoiAp(409, "Lượt này còn video máy đang làm lại — đợi máy làm xong rồi áp.", tam=True)
         kq = phan_loai(conn, job_id, email, chu_cua)
         if kq["hoan_tac_do"]:
             raise LoiAp(409, "Hoàn tác của bộ này đang dở — bấm Hoàn tác để chạy tiếp.", tam=True)

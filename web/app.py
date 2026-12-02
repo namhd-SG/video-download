@@ -31,6 +31,7 @@ from tiktok_music_downloader.nguon import (
 from tiktok_music_downloader.tai_anh_cau_hinh import (
     LOAI_ANH, LOAI_CA_HAI, LOAI_VIDEO, NEN_TANG_CO_ANH, TIEN_TO_ID_ANH, tai_anh_dang_bat)
 from tiktok_music_downloader.utils import che_url
+from tiktok_music_downloader.thay_logo import lam_lai as thay_logo_lam_lai
 from web import cat_tutorial_routes
 from web import gan_phien_ban_tai_nguyen
 from web import giai_captcha
@@ -813,6 +814,9 @@ def tinh_nang(nguoi_tao: str = Depends(require_user)) -> dict:
         # `nen_tang_anh` = nền tảng có ảnh ∩ `VIDEODL_NEN_TANG_BAT`. Chỉ bool và tên nền tảng.
         tn["tai_anh_bat"] = True
         tn["nen_tang_anh"] = sorted(NEN_TANG_CO_ANH & nen_tang_bat())
+    if thay_logo_lam_lai.khoanh_chay_lai_bat():
+        # Thay logo "khoanh xong máy làm lại" (cờ `THAY_LOGO_KHOANH_CHAY_LAI=bat`): cờ tắt ⇒ không có khoá (tập khoá cũ).
+        tn["khoanh_chay_lai"] = True
     return tn
 
 

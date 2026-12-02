@@ -31,7 +31,10 @@ CREATE INDEX IF NOT EXISTS ix_tl_job_nguoi_tao ON tl_job(nguoi_tao);
 _COT_THEM_SAU = (("ten_bo", "TEXT"), ("thu_muc_ra_id", "TEXT"), ("dich_khac", "TEXT"))
 # Người bấm "Bỏ qua video này (giữ bản gốc)" cho ca máy không chắc: `trang_thai` GIỮ `cho_nguoi` (sự thật của máy), hai cột này là
 # lớp quyết định của người — như `tl_danh_gia` là lớp người trên `xong`. Không dựng lại bảng (CHECK của trang_thai giữ nguyên).
-_COT_THEM_SAU_VIDEO = (("bo_qua_luc", "REAL"), ("bo_qua_boi", "TEXT"))
+# `lam_lai_*`: lượt "máy làm lại với chỗ đã khoanh" (plan khoanh-chay-lai §3.3) — chỉ đọc khi cờ `THAY_LOGO_KHOANH_CHAY_LAI` bật.
+_COT_THEM_SAU_VIDEO = (("bo_qua_luc", "REAL"), ("bo_qua_boi", "TEXT"),
+                       ("lam_lai_luc", "REAL"), ("lam_lai_dang_luc", "REAL"), ("lam_lai_xong_luc", "REAL"), ("lam_lai_ly_do", "TEXT"),
+                       ("lam_lai_so_lan_thu", "INTEGER NOT NULL DEFAULT 0"))
 DICH_KHAC = ("drive", "tao_bo")  # nơi nhận của lượt KHÔNG phải "Đã vào bộ": thư mục Drive máy cấp | tạo bộ tự tìm (1 cú bấm hand-off)
 
 
@@ -111,6 +114,24 @@ def quet_khoi_dong(conn) -> dict:
             dat(conn, r["id"], "cho_agy", so_lan_thu=r["so_lan_thu"] + 1)
             lam_lai += 1
     return {"lam_lai": lam_lai, "het_luot": het_luot}
+
+
+def quet_khoi_dong_lam_lai(conn) -> dict:
+    """Boot (CHỈ khi cờ khoanh-chạy-lại bật): lượt làm lại đang dở (`lam_lai_dang_luc` có, chưa xong) ⇒ +1 `lam_lai_so_lan_thu`; chạm
+    SO_LAN_THU_TOI_DA ⇒ kết thúc trượt `qua_so_lan_thu`, còn lại về chờ. Không đụng `so_lan_thu`/`trang_thai`/`cap_nhat_luc` của pha 1/2."""
+    now, cho_lai, het_luot = time.time(), 0, 0
+    for r in conn.execute("SELECT id, lam_lai_so_lan_thu FROM tl_job_video WHERE lam_lai_dang_luc IS NOT NULL "
+                          "AND lam_lai_xong_luc IS NULL").fetchall():
+        n = r["lam_lai_so_lan_thu"] + 1
+        if n >= SO_LAN_THU_TOI_DA:
+            conn.execute("UPDATE tl_job_video SET lam_lai_so_lan_thu=?, lam_lai_dang_luc=NULL, lam_lai_xong_luc=?, "
+                         "lam_lai_ly_do='qua_so_lan_thu' WHERE id=?", (n, now, r["id"]))
+            het_luot += 1
+        else:
+            conn.execute("UPDATE tl_job_video SET lam_lai_so_lan_thu=?, lam_lai_dang_luc=NULL WHERE id=?", (n, r["id"]))
+            cho_lai += 1
+    conn.commit()
+    return {"cho_lai": cho_lai, "het_luot": het_luot}
 
 
 def tuoi_cho_agy_cu_nhat(conn, bay_gio: float | None = None) -> float | None:

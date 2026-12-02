@@ -24,11 +24,11 @@ from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Respon
 from fastapi import Path as PathParam
 from pydantic import BaseModel, Field
 
-from tiktok_music_downloader.thay_logo import (ap_vao_bo, hang_doi, link_da_kiem, nguon_drive, nhat_ky, nhip_relay, tai_len_phien,
-                                               tu_ap_vao_bo)
+from tiktok_music_downloader.thay_logo import (ap_vao_bo, hang_doi, lam_lai, link_da_kiem, nguon_drive, nhat_ky, nhip_relay,
+                                               tai_len_phien, tu_ap_vao_bo)
 from tiktok_music_downloader.thay_logo.drive_tl import DriveTLThat
 from tiktok_music_downloader.thay_logo.hop_thu import HopThu, LoiHopThu
-from web import thay_logo_khoanh_routes, thay_logo_tai_len_routes
+from web import thay_logo_khoanh_routes, thay_logo_lam_lai_routes, thay_logo_tai_len_routes
 from web.vi_tu_con_song import LA_VIDEO
 
 log = logging.getLogger(__name__)
@@ -238,7 +238,9 @@ SELECT v.id, v.job_id, v.nguon, v.trang_thai, v.cho_agy_tu, v.cap_nhat_luc, v.lo
        t.duong_dan_sheet IS NOT NULL AS co_sheet,
        t.duong_dan_truoc IS NOT NULL AS co_truoc, t.duong_dan_sau IS NOT NULL AS co_sau, t.box_logo AS box_logo_json,
        -- Lý do máy để ca "không chắc" (chuỗi kỹ thuật của lõi): trang đổi sang lời thường, không in nguyên văn.
-       CASE WHEN v.trang_thai = 'cho_nguoi' THEN t.loi_text END AS ly_do_may
+       CASE WHEN v.trang_thai = 'cho_nguoi' THEN t.loi_text END AS ly_do_may,
+       -- Lượt máy làm lại (plan khoanh-chạy-lại §3.7): cột THÔ — `/videos` luôn pop, cờ bật thì đổi thành `lam_lai`.
+       v.lam_lai_luc, v.lam_lai_dang_luc, v.lam_lai_xong_luc, v.lam_lai_ly_do, v.lam_lai_so_lan_thu
 FROM tl_job_video v JOIN tl_job j ON j.id = v.job_id LEFT JOIN tl_video t ON t.id = v.video_log_id
 """
 
@@ -498,6 +500,10 @@ def dang_ky_route_member(app: FastAPI, lay_log_db: Callable[[], object], require
                 co_truoc, co_sau = d.pop("co_truoc"), d.pop("co_sau")  # pop CẢ HAI trước khi `and` (short-circuit làm rò khoá thô)
                 d["co_truoc"], d["co_truoc_sau"] = bool(co_truoc), bool(co_truoc and co_sau)
                 d["box_logo"] = _box_logo(d.pop("box_logo_json"))
+                for k in lam_lai.COT:  # cột thô KHÔNG BAO GIỜ ra JSON (cờ tắt ⇒ không có khoá `lam_lai*` nào)
+                    d.pop(k)
+                if lam_lai.khoanh_chay_lai_bat():
+                    d["lam_lai"] = lam_lai.trang_thai(r)
                 lo.append(d)
             # Nguồn thư viện: ghép theo `drive_file_id`. Nguồn "Đã vào bộ": `file_id` là bản trong bộ (không có trong thư viện)
             # ⇒ ghép theo `video_id` đã chụp lúc tạo lượt.
@@ -566,11 +572,18 @@ def dang_ky_route_member(app: FastAPI, lay_log_db: Callable[[], object], require
     def bo_qua(vid: int = PathParam(ge=1, le=2**63 - 1), email: str = Depends(require_user)) -> None:
         conn = _mo()
         try:
+            bat = lam_lai.khoanh_chay_lai_bat()
+            if bat:  # không đua với POST /lam-lai: kiểm "đang làm lại" và ghi trong CÙNG một khoá
+                conn.execute("BEGIN IMMEDIATE")
             r = _video_cua(conn, vid, email)
             if r["trang_thai"] != "cho_nguoi":
                 raise HTTPException(409, "chỉ bỏ qua được video máy không chắc")
+            if bat and lam_lai.dang_giu(r):
+                raise HTTPException(409, "Máy đang làm lại video này — đợi máy làm xong.")
             hang_doi.bo_qua(conn, vid, email)
         finally:
+            if conn.in_transaction:
+                conn.rollback()
             conn.close()
 
     @app.post("/api/thay-logo/videos/{vid}/bo-qua/hoan-tac", status_code=204, response_model=None)
@@ -842,6 +855,8 @@ def dang_ky_route_member(app: FastAPI, lay_log_db: Callable[[], object], require
     # ======================================================== khoanh chỗ lộ (dải đỏ/vàng, khung bất kỳ, lưu ca) — `thay_logo_khoanh_routes`
     thay_logo_khoanh_routes.dang_ky(app, mo=_mo, video_cua=_video_cua, lay_log_db=lay_log_db, require_user=require_user,
                                     lay_worker=lay_worker)
+    # ======================================================== máy làm lại với chỗ đã khoanh — `thay_logo_lam_lai_routes` (cờ tắt ⇒ 404)
+    thay_logo_lam_lai_routes.dang_ky(app, mo=_mo, video_cua=_video_cua, require_user=require_user, lay_worker=lay_worker)
 
 
 # ============================================================================ trợ giúp đợt 1b (module-level; gọi LÚC CHẠY)
