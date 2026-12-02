@@ -136,7 +136,7 @@ def _trang(br, goc, monkeypatch, *, google=None, bat=True, phien_loi=(), videos=
     if videos is not None:
         p.route("**/api/thay-logo/videos*", lambda r: _tra_json(r, {"videos": videos, "con_nua": False, "truoc_tiep": None, "thu_vien_loi": False}))
     p.route(f"{GOOGLE}/**", p.google)
-    mo_trang(p, f"{goc}/thay-logo.html", dem_mang_ngoai(ctx))
+    mo_trang(p, f"{goc}/thay-logo-cu.html", dem_mang_ngoai(ctx))
     p.wait_for_function("document.querySelectorAll('#tl-tabs [role=tab]').length === 4")
     if bat:
         p.wait_for_function("document.body.classList.contains('tl-co-may')")

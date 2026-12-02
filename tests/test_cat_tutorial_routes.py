@@ -262,7 +262,7 @@ def test_app_that_401_dang_error_va_noi_day_du(access_da_cau_hinh, tmp_path, mon
 
 
 def test_link_nav_an_mac_dinh_tren_5_trang_va_bat_theo_co():
-    for ten in ("index.html", "settings.html", "huong-dan.html", "thay-logo.html", "thay-logo-lo.html"):
+    for ten in ("index.html", "settings.html", "huong-dan.html", "thay-logo.html", "thay-logo-cu.html", "thay-logo-lo.html"):
         html = (STATIC / ten).read_text(encoding="utf-8")
         assert '<a href="/cat-tutorial.html" id="link-cat-tutorial" hidden>Cắt tutorial</a>' in html, ten
         assert 'src="thay-logo-link.js"' in html, ten

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Video Desk — Thay logo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" />
+<link rel="stylesheet" href="app.css" />
+<link rel="stylesheet" href="thay-logo.css" />
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand"><span class="dot"></span>Video Desk</div>
+    <nav class="topbar-nav">
+      <a href="/">Tải video</a>
+      <a href="/thay-logo.html" class="here" aria-current="page">Thay logo</a>
+      <a href="/cat-tutorial.html" id="link-cat-tutorial" hidden>Cắt tutorial</a>
+      <a href="/settings.html">Cài đặt</a>
+      <a href="/huong-dan.html#thay-logo">Hướng dẫn</a>
+    </nav>
+    <div class="topbar-user">
+      <span id="topbar-email" class="topbar-email" hidden></span>
+      <button id="theme-toggle" type="button" title="Đổi giao diện sáng/tối" aria-label="Đổi giao diện sáng/tối">◐</button>
+    </div>
+  </header>
+  <p id="session-expired" class="session-expired" role="alert" hidden>
+    Phiên đăng nhập đã hết hạn — <a href="">tải lại trang</a> để đăng nhập lại.
+  </p>
+
+  <section class="tl-head">
+    <div>
+      <h1>Thay logo</h1>
+      <p id="tl-tom-tat" class="tl-tom-tat"></p>
+    </div>
+    <div class="tl-logo"><img src="/api/thay-logo/logo.png" alt="" onerror="this.remove()" /> <span>Logo đang dùng</span></div>
+  </section>
+  <p id="tat" class="error-text" hidden>Tính năng thay logo đang tắt trên máy chủ.</p>
+  <p id="tl-loi-tai" class="error-text" role="status" hidden></p>
+
+  <!-- Ba bước của luồng: chọn video → chọn nơi nhận → duyệt Đạt/Hỏng (Đạt thì máy mới đưa video tới nơi nhận). -->
+  <ol class="tl-buoc" aria-label="Các bước thay logo">
+    <li><b>1</b><span><strong>Chọn video</strong><small>từ bộ tự tìm, thư viện, máy, link</small></span></li>
+    <li><b>2</b><span><strong>Chọn nơi nhận</strong><small>bộ gốc · bộ tự tìm mới · thư mục Drive</small></span></li>
+    <li><b>3</b><span><strong>Duyệt Đạt / Hỏng</strong><small>Đạt thì máy mới đưa tới nơi nhận</small></span></li>
+  </ol>
+
+  <!-- Vùng 1: Đưa video vào (trái: nguồn · phải: giỏ + nơi nhận) -->
+  <section class="panel tl-nhap" id="tl-nhap" aria-label="Đưa video vào">
+    <button type="button" id="tl-nhap-gon" class="tl-nhap-gon" hidden><span class="ic">⇪</span> <b>Đưa video vào</b> <span class="muted">· 4 nguồn</span><span class="grow"></span><span class="mo">Mở ▾</span></button>
+    <form id="tl-form" class="tl-nhap-day" aria-labelledby="tl-nhap-h">
+      <div class="tl-nhap-trai">
+        <div class="tl-nhap-head">
+          <h2 id="tl-nhap-h">Đưa video vào</h2>
+          <span class="muted">Chọn từ một hay nhiều nguồn</span>
+          <span class="grow"></span>
+          <button type="button" id="tl-thu-gon" class="btn ghost" aria-expanded="true">Thu gọn ▴</button>
+        </div>
+        <div id="tl-tabs" class="tl-tabs" role="tablist"></div>
+        <div class="tl-tab-tools">
+          <span id="tl-tab-giai" class="muted"></span>
+          <span id="tl-tim-hop" class="tl-tim"><input id="tl-tim" type="search" placeholder="Tìm theo tên video…" aria-label="Tìm theo tên video" /></span>
+        </div>
+        <div id="tl-vung" class="tl-vung" tabindex="0">
+          <div id="tl-tab-bo" class="tl-tab-vung"></div>
+          <div id="tl-tab-thu-vien" class="tl-tab-vung" hidden></div>
+          <div id="tl-tab-may" class="tl-tab-vung" hidden></div>
+          <div id="tl-tab-link" class="tl-tab-vung" hidden></div>
+        </div>
+      </div>
+      <aside class="tl-gio" aria-labelledby="tl-gio-h">
+        <h2 id="tl-gio-h">Giỏ thay logo</h2>
+        <div id="tl-gio-ds" class="tl-gio-ds"></div>
+        <div id="tl-dich" class="tl-dich" hidden></div>
+        <div class="tl-ten-bo">
+          <label for="tl-ten-bo">Tên lượt</label>
+          <input id="tl-ten-bo" type="text" maxlength="80" autocomplete="off" />
+          <span class="muted">Đặt theo ngày · sửa được. Video từ bộ tự tìm mang luôn mã bộ.</span>
+        </div>
+        <div id="tl-dem" class="tl-dem-chan"></div>
+        <button type="submit" id="tl-tao" class="btn primary tl-btn-tao">Thay logo</button>
+        <p id="tl-loi" class="error-text" role="alert"></p>
+      </aside>
+    </form>
+  </section>
+
+  <!-- Vùng 2: Chờ bạn duyệt (thanh lọc đi kèm khối này; khung xem trước + hàng duyệt chỉ hiện khi bấm một thẻ) -->
+  <section id="tl-loc" class="panel tl-loc" aria-label="Bộ lọc"></section>
+  <section id="tl-duyet" class="panel tl-duyet" aria-label="Chờ bạn duyệt"></section>
+
+  <!-- Vùng 3: Lượt của bạn -->
+  <section class="tl-bo-strip" aria-labelledby="tl-bo-h">
+    <h2 id="tl-bo-h">Lượt của bạn <span class="muted">Mỗi lượt một hàng · nhìn là biết đang ở bước nào và video sẽ đi đâu · bấm tên lượt để chỉ xem video của lượt đó</span></h2>
+    <div class="tl-bo-bang" role="table" aria-labelledby="tl-bo-h">
+      <div class="tl-bo-thead" role="row"><span role="columnheader">Lượt</span><span role="columnheader">Bước</span><span role="columnheader">Video</span><span role="columnheader">Nơi nhận</span><span role="columnheader">Cập nhật</span><span role="columnheader"><span class="sr-only">Hành động</span></span></div>
+      <div id="tl-bo-list" class="tl-bo-list" role="rowgroup"></div>
+    </div>
+  </section>
+
+  <!-- Vùng 4: các nhóm còn lại, gập mặc định (chỉ tiêu đề + số; bấm tiêu đề để mở) -->
+  <aside class="tl-cot" aria-label="Video máy đang làm, máy không chắc, không làm được, đã chấm">
+    <section id="tl-dang-lam"></section>
+    <section id="tl-khong-chac"></section>
+    <section id="tl-khong-lam"></section>
+    <section id="tl-da-cham"></section>
+  </aside>
+</div>
+<script src="thay-logo-chung.js"></script>
+<!-- Nguồn nhập của đợt sau (Đã vào bộ / Tải từ máy / Dán link): thêm MỘT dòng <script> ở đây, file đó đẩy module vào window.TL_TAB_NGUON. -->
+<script src="thay-logo-tab-link.js"></script>
+<script src="thay-logo-tab-may.js"></script>
+<script src="thay-logo-tab-da-vao-bo.js"></script>
+<script src="thay-logo-khoi-nhap.js"></script>
+<script src="thay-logo-ban-giao.js"></script>
+<script src="thay-logo-the-bo.js"></script>
+<script src="thay-logo-hop-duyet.js"></script>
+<script src="thay-logo.js"></script>
+<script src="/women-day-greeting.js"></script>
+<script src="/women-day-greeting-boot.js"></script>
+<script src="thay-logo-link.js"></script>
+</body>
+</html>
