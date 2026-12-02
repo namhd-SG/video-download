@@ -37,13 +37,15 @@
     const ds = el("ul", "sua-logo-ds"); ds.id = "sua-logo-ds";
     const hang = el("div", "sua-nut");
     const khac = el("button", "lo-nut", "Logo khác"); khac.type = "button"; khac.id = "sua-logo-khac";
+    const bo = el("button", "lo-nut", "Bỏ logo này"); bo.type = "button"; bo.id = "sua-logo-bo";
     const lam = el("button", "lo-nut lo-nut-chinh", "Làm lại với chỗ đã khoanh"); lam.type = "button"; lam.id = "sua-lam-lai-nut";
-    for (const b of [khac, lam]) b.addEventListener("click", (e) => { if (e.detail > 0) b.blur(); });
-    hang.append(khac, lam);
+    for (const b of [khac, bo, lam]) b.addEventListener("click", (e) => { if (e.detail > 0) b.blur(); });
+    hang.append(khac, bo, lam);
     const lyDo = el("p", "lo-phu sua-lam-lai-ly-do"); lyDo.id = "sua-lam-lai-ly-do";
     const trang = el("p", "lo-phu"); trang.id = "sua-lam-lai-trang";
     hop.append(dang, ds, hang, lyDo, trang);
     khac.addEventListener("click", logoKhac);
+    bo.addEventListener("click", boLogoRong);
     lam.addEventListener("click", lamLai);
     return hop;
   }
@@ -62,6 +64,10 @@
     return "";
   }
 
+  // Logo đang chọn chưa có ca nào trên máy chủ (vừa bấm "Logo khác") VÀ còn logo khác để quay về ⇒ được bỏ (chỉ ở giao diện).
+  // Logo đã có khung thì KHÔNG bỏ ở màn này (ĐP-1f 02/12).
+  const boDuoc = (S) => !cacLogo(S).some((l) => l.so === S.logoSo) && (S.logoSo > 0 || cacLogo(S).length > 0);
+
   function ve(S) {
     if (!bat(S) || !$("sua-lam-lai")) return;
     const tt = trangThai(S);
@@ -76,6 +82,9 @@
     // Dòng lý do chỉ hiện khi nút khoá VÌ thiếu khung/ô chưa lưu (lượt đang chạy đã có dòng trạng thái riêng).
     $("sua-lam-lai-ly-do").textContent = lyDo && !khoa(S) ? lyDo : "";
     $("sua-logo-khac").disabled = khoa(S);
+    const bo = $("sua-logo-bo");
+    bo.hidden = !boDuoc(S);
+    bo.disabled = khoa(S) || S.cho.length > 0;  // còn ô chưa lưu ⇒ không bỏ (ô sẽ lạc sang logo khác)
     $("sua-lam-lai-trang").textContent = tt ? NHAN[tt] || "" : "";
   }
 
@@ -94,6 +103,15 @@
     if (!bat(S)) return;
     const lon = Math.max(S.logoSo, ...cacLogo(S).map((l) => l.so));
     S.logoSo = lon + 1;
+    ve(S);
+  }
+
+  // Bỏ logo rỗng: không gọi API (máy chủ chưa có gì); quay về logo còn thiếu khung, không thì logo lớn nhất đã có, không thì Logo 1.
+  function boLogoRong() {
+    const S = window.TL_SUA.trangThai();
+    if (!bat(S) || !boDuoc(S) || khoa(S) || S.cho.length) return;
+    const ds = cacLogo(S), thieu = ds.find((l) => !l.du);
+    S.logoSo = thieu ? thieu.so : ds.length ? ds[ds.length - 1].so : 0;
     ve(S);
   }
 

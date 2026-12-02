@@ -112,6 +112,27 @@ def test_logo_khac_rong_khoa_nut_va_bam_khong_gui(may_chu, trinh_duyet):  # noqa
     assert not loi_js
 
 
+def test_bo_logo_rong_chi_o_giao_dien(may_chu, trinh_duyet):  # noqa: F811
+    """ĐP-1f 02/12: "Bỏ logo này" chỉ hiện khi logo đang chọn có 0 khung; bấm ⇒ về logo cũ, nút Làm lại mở lại, không gọi API.
+    Logo đã có khung ⇒ nút ẩn."""
+    goc, _ = may_chu
+    gia = {"ca_theo_logo": {"0": {"so_ca": 2, "du_2_khung": True}}, "lam_lai": None}
+    p, loi_js, yeu_cau = _mo(trinh_duyet, goc, gia)
+    bo = p.locator("#sua-logo-bo")
+    assert bo.is_hidden()  # Logo 1 đã có khung ⇒ không bỏ ở màn này
+    p.locator("#sua-logo-khac").click()
+    assert bo.is_visible() and bo.inner_text() == "Bỏ logo này"
+    assert p.locator("#sua-lam-lai-nut").is_disabled()
+    so_req = len(yeu_cau)
+    bo.click()
+    assert p.locator("#sua-logo-dang").inner_text() == "Đang khoanh: Logo 1"
+    assert p.locator("#sua-logo-ds li").all_inner_texts() == ["Logo 1: đủ 2 khung"]
+    assert bo.is_hidden() and p.locator("#sua-lam-lai-nut").is_enabled()
+    p.wait_for_timeout(200)
+    assert not [r for r in yeu_cau[so_req:] if r.method != "GET"]  # chỉ xoá ở giao diện
+    assert not loi_js
+
+
 def test_mo_lai_tiep_logo_con_thieu_khung(may_chu, trinh_duyet):  # noqa: F811
     goc, _ = may_chu
     gia = {"ca_theo_logo": {"0": {"so_ca": 2, "du_2_khung": True}, "1": {"so_ca": 1, "du_2_khung": False}}, "lam_lai": None}
