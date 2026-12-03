@@ -652,6 +652,8 @@ KHONG_CAN_KIEM_CHU = {
     "GET /api/thay-logo/videos/{vid}/dai": "`_video_cua` qua `web/thay_logo_khoanh_routes.py:_nap`: chủ lượt hoặc admin, 403 (tests/test_thay_logo_khoanh.py)",
     "GET /api/thay-logo/videos/{vid}/khung-tai/{khung}": "`_video_cua` qua `_nap`: chủ lượt hoặc admin, 403 (tests/test_thay_logo_khoanh.py)",
     "POST /api/thay-logo/videos/{vid}/khoanh": "`_video_cua` qua `_nap`: chủ lượt hoặc admin, 403 (tests/test_thay_logo_khoanh.py)",
+    "POST /api/thay-logo/videos/{vid}/lam-lai": "`video_cua` (= `_video_cua`, web/thay_logo_lam_lai_routes.py) TRƯỚC worker/DB: chủ lượt "
+                                                "hoặc admin, 403 người lạ (tests/test_thay_logo_lam_lai_routes.py:116, :206)",
     "GET /api/thay-logo/videos/{vid}/box/{khung}": "`_video_cua` qua `_nap`: chủ lượt hoặc admin, 403 "
                                                    "(tests/test_thay_logo_khoanh.py::test_route_box_quyen_trang_thai_va_khung)",
     "GET /api/thay-logo/videos/{vid}/soi": "`_video_cua` qua `_nap`: chủ lượt hoặc admin, 403 "
