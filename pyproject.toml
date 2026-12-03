@@ -55,4 +55,4 @@ tiktok-music-dl-gui = "tiktok_music_downloader.gui:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-"tiktok_music_downloader.thay_logo" = ["tai_nguyen/*.png", "tai_nguyen/quy_dao/*.json", "tai_nguyen/quy_dao/*.npz"]  # logo A2 mặc định, render + /api/thay-logo/logo.png đọc
+"tiktok_music_downloader.thay_logo" = ["tai_nguyen/*.png", "tai_nguyen/quy_dao/*.json", "tai_nguyen/quy_dao/*.npz", "tai_nguyen/chu/*.npz"]  # logo A2 mặc định, render + /api/thay-logo/logo.png đọc

@@ -55,10 +55,14 @@ CREATE INDEX IF NOT EXISTS ix_tl_box_moi_video ON tl_box_moi(video_id);
 # Cột thêm SAU khi bảng đã có trên máy chạy thật: `CREATE TABLE IF NOT EXISTS` không thêm cột vào bảng cũ ⇒ ALTER có kiểm.
 # `box_logo`: JSON {"x","y","w","h"} theo tỉ lệ 0–1 của khung ảnh `truoc.jpg`/`sau.jpg`.
 # `qd_*`: nhánh quỹ đạo v7 ở chế độ `bong` (chỉ ghi nhận, không đổi đầu ra). `qd_trang_thai` ∈ quy_dao.TRANG_THAI.
+# `ch_*`: nhánh chữ mờ bay ở chế độ `bong` (chỉ ghi nhận). `ch_trang_thai` ∈ chu_mo.TRANG_THAI; `ch_diem` = S2 (p90 biên khung).
 _COT_VIDEO_THEM_SAU = (("duong_dan_truoc", "TEXT"), ("duong_dan_sau", "TEXT"), ("box_logo", "TEXT"),
                        ("qd_trang_thai", "TEXT"), ("qd_ket_qua", "TEXT"), ("qd_z", "REAL"), ("qd_max", "REAL"),
                        ("qd_z_thu2", "REAL"), ("qd_box_ngoai_qd", "REAL"), ("qd_giay", "REAL"), ("qd_n_mau", "INTEGER"),
-                       ("qd_seed", "INTEGER"))
+                       ("qd_seed", "INTEGER"),
+                       ("ch_trang_thai", "TEXT"), ("ch_muc", "TEXT"), ("ch_diem", "REAL"), ("ch_diem_p75", "REAL"),
+                       ("ch_ty_le_bien", "REAL"), ("ch_box_ngoai", "REAL"), ("ch_n_mau", "INTEGER"), ("ch_seed", "INTEGER"),
+                       ("ch_giay", "REAL"))
 # `logo_so`: số logo người chọn khi khoanh (nút "Logo khác" ⇒ +1) — pha làm lại gom box theo số này (plan khoanh-chay-lai §2).
 _COT_CA_THEM_SAU = (("logo_so", "INTEGER NOT NULL DEFAULT 0"),)
 
@@ -96,11 +100,12 @@ def mo(duong_dan: str | Path) -> sqlite3.Connection:
 
 
 def phien_ban_thuat_toan() -> str:
-    """Băm nội dung mọi file .py của lõi (kể cả gói con, vd `quy_dao/`) + tài nguyên quỹ đạo ⇒ đổi một hằng số hay một byte
+    """Băm nội dung mọi file .py của lõi (kể cả gói con, vd `quy_dao/`, `chu_mo/`) + tài nguyên quỹ đạo + chữ mờ ⇒ đổi một hằng số hay một byte
     bảng/mẫu logo là đổi phiên bản, không cần git trên máy chạy."""
     h = hashlib.sha256()
     goc = Path(__file__).resolve().parent
-    tep = sorted(goc.rglob("*.py")) + sorted(p for p in (goc / "tai_nguyen" / "quy_dao").glob("*") if p.suffix in (".json", ".npz"))  # bỏ .DS_Store…
+    tep = sorted(goc.rglob("*.py")) + sorted(p for thu in ("quy_dao", "chu") for p in (goc / "tai_nguyen" / thu).glob("*")
+                                             if p.suffix in (".json", ".npz"))  # bỏ .DS_Store…
     for p in tep:
         h.update(p.relative_to(goc).as_posix().encode() + b"\0" + p.read_bytes())
     return h.hexdigest()[:12]
