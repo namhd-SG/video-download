@@ -205,8 +205,10 @@ def test_xu_ly_roi_v2_dung_lai_ket_qua_nhan_dau_ra_nhu_tat(clip_file, tmp_path, 
     assert kq["trang_thai"] == ra_tat["trang_thai"] == "render" and (tmp_path / "bat.mp4").exists()
     assert (tmp_path / "bat.mp4").read_bytes() == (tmp_path / "tat.mp4").read_bytes()
     v = dict(conn.execute("SELECT * FROM tl_video WHERE id=?", (kq["video_log_id"],)).fetchone())
-    # P2: khop+ho1 ⇒ thử render_qd; best giả (quy_dao 'x') làm render lỗi ⇒ rơi v2 byte-giống, trạng thái ghi 'loi'
-    assert (v["qd_quyet_dinh"], v["qd_che_do"], v["qd_trang_thai"]) == ("v2", "bat", "loi" if tt == "khop" else tt)
+    # P2: khop+ho1 ⇒ thử render_qd; best giả (quy_dao 'x') làm render lỗi ⇒ rơi v2 byte-giống, trạng thái nhận giữ nguyên
+    assert (v["qd_quyet_dinh"], v["qd_che_do"], v["qd_trang_thai"]) == ("v2", "bat", tt)
+    if tt == "khop":
+        assert v["qd_ly_do"].startswith("loi_render")
     assert v["qd_ly_do"] and v["duong_dan_sheet"]
 
 

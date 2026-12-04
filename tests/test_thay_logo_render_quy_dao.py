@@ -247,7 +247,17 @@ def test_bat_render_loi_ffmpeg_roi_v2_sach(monkeypatch, tmp_path):
     monkeypatch.setattr(render, "mo_ong_ffmpeg", mo_ong)
     kq, hang, _ = _chay(monkeypatch, tmp_path, "bat", _best_json(BEST_HO1), "loi")
     assert len(dem) == 2 and kq["trang_thai"] == "render" and cv2.VideoCapture(kq["dau_ra"]).isOpened()
-    assert (hang["qd_quyet_dinh"], hang["qd_trang_thai"]) == ("v2", "loi") and "ffmpeg" in hang["qd_ly_do"]
+    # trạng thái NHẬN giữ khop (R6 đếm), lỗi render chỉ ở qd_ly_do
+    assert (hang["qd_quyet_dinh"], hang["qd_trang_thai"]) == ("v2", "khop") and hang["qd_ly_do"].startswith("loi_render") and "ffmpeg" in hang["qd_ly_do"]
+
+
+@pytestmark_ff
+def test_bat_render_qd_ma_loi_v2_khong_render_ghi_v2(monkeypatch, tmp_path):
+    from tiktok_music_downloader.thay_logo.duong_ong import KetQuaVideo
+    monkeypatch.setattr(xu_ly_video, "chay_loi", lambda *a, **k: KetQuaVideo(vet=[], so_box=0, so_cum=0))
+    kq, hang, _ = _chay(monkeypatch, tmp_path, "bat", _best_json(BEST_HO1), "tk")
+    assert kq["trang_thai"] == "cho_nguoi" and not (tmp_path / "ra_tk.mp4").exists()
+    assert (hang["qd_quyet_dinh"], hang["qd_ly_do"]) == ("v2", "tracker_khong_render")
 
 
 @pytestmark_ff

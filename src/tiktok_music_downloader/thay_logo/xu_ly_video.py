@@ -169,8 +169,9 @@ def _thu_render_qd(video: str, dau_ra: str, ffmpeg: str, best: dict, cot_qd: dic
         cot_qd.update(qd_quyet_dinh="v2", qd_ly_do="qua_ngan_sach")
         return None
     except Exception as e:  # noqa: BLE001 — render qd hỏng không được làm hỏng job: rơi v2
+        # giữ `qd_trang_thai` = kết quả NHẬN (khop): R6 đếm khop từ cột này, lỗi render chỉ ghi ở `qd_ly_do`
         log.warning("thay logo qd: render lỗi %s: %s ⇒ v2", type(e).__name__, e)
-        cot_qd.update(qd_trang_thai="loi", qd_quyet_dinh="v2", qd_ly_do=f"loi: {type(e).__name__}: {e}"[:300])
+        cot_qd.update(qd_quyet_dinh="v2", qd_ly_do=f"loi_render: {type(e).__name__}: {e}"[:300])
         return None
     cot_qd.update(qd_giay_render=kq["giay_render"], qd_logo_da_thay=json.dumps(
         {k: kq[k] for k in ("logo", "muc", "khung_thay", "so_khung", "giay_can_tu_the")}, ensure_ascii=False))
@@ -211,6 +212,9 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
             nhat_ky.ghi_vet(conn, vid, k, v)
         khung = render.gom_khung_render([v.khung_render for v in vets])
         ra = None
+        if qd is not None and qd.quyet_dinh == "render_qd" and not (kq and kq.trang_thai == "render" and khung):
+            # render_qd dựa vết v2 cho tl_vet/track/ảnh trước-sau ⇒ lõi v2 không ra `render` thì không render gì; nhật ký ghi đúng
+            cot_qd.update(qd_quyet_dinh="v2", qd_ly_do="tracker_khong_render")
         if kq and kq.trang_thai == "render" and khung:
             if qd is not None and qd.quyet_dinh == "render_qd":  # lỗi/quá ngân sách ⇒ rơi v2 (file dở đã xoá), ghi lý do
                 ra = _thu_render_qd(video, dau_ra, ffmpeg, best, cot_qd, ngan_sach=_con_lai_qd(nguon.so_khung() / (nguon.fps or 30.0), time.time() - t0))
