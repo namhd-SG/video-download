@@ -131,7 +131,8 @@ def _chay(w, conn, r, ca, scratch: Path) -> None:
            "--nguon-video", r["nguon"], "--ffmpeg", w.ffmpeg, "--job-id", str(r["job_id"]), "--mien-tay"]
     cmd += [] if man_ket is None else ["--man-ket", "1" if man_ket else "0"]
     tran = max(tw.TRAN_GIAY_MIN, tw.HE_SO_TRAN_GIAY * _giay(r, t))
-    con = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    con = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
+                           env=tw.song_song.env_con())
     w.cons.dang_ky(con)
     tran *= tw.song_song.he_so_tran(w.cons)  # nhiều con tranh CPU ⇒ trần gấp đôi (chỉ chế độ nhiều khe)
     try:

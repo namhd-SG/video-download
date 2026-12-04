@@ -46,6 +46,7 @@ case "$cmd" in
   *sqlite3*|*VIDEODL_PROFILE_CAPTCHA*)
     if [ "$KICH_BAN" = that ]; then HOME="$MOC_HOME" bash -c "$cmd"; exit $?; fi
     case "$KICH_BAN" in
+      tl_hong) case "$cmd" in *thay_logo_log*) echo "Error: no such table: tl_job_video" >&2; exit 1 ;; *) echo 0 ;; esac ;;
       sqlite_loi) echo "Error: unable to open database file" >&2; exit 1 ;;
       ssh_chet_o_2b) exit 255 ;;
       ban) echo 2 ;;
@@ -175,6 +176,55 @@ def _home_that(tmp_path, trang_thai: list[str], co: str | None) -> Path:
 
 
 _KET_THUC = ["done", "failed", "interrupted", "cancelled"]
+
+
+def _tl_db(h: Path, hang: list[tuple[str, float | None, float | None]]) -> None:
+    """thay_logo_log.db THẬT cạnh jobs.db: mỗi hàng (trang_thai, lam_lai_dang_luc, lam_lai_xong_luc)."""
+    import sqlite3
+    with sqlite3.connect(h / "Projects/video-download/web/data/thay_logo_log.db") as c:
+        c.execute("CREATE TABLE tl_job_video (id INTEGER PRIMARY KEY, trang_thai TEXT, lam_lai_dang_luc REAL, lam_lai_xong_luc REAL)")
+        c.executemany("INSERT INTO tl_job_video (trang_thai, lam_lai_dang_luc, lam_lai_xong_luc) VALUES (?,?,?)", hang)
+
+
+_TL_YEN = [("cho", None, None), ("cho_agy", None, None), ("xong", None, None), ("loi", None, None),
+           ("cho_nguoi", None, None), ("cho_nguoi", 1.0, 2.0)]  # lượt làm lại ĐÃ xong
+
+
+@pytest.mark.skipif(shutil.which("sqlite3") is None, reason="cần sqlite3 CLI")
+@pytest.mark.parametrize("dang", [("dang_chay", None, None), ("cho_nguoi", 1.0, None)], ids=["pha_nang", "lam_lai_do"])
+def test_cong_chan_thay_logo_dang_xu_ly(clone, tmp_path, dang):
+    """Câu SELECT THẬT trên tl_job_video: con pha nặng đang chạy, hoặc lượt làm lại đang dở ⇒ mã 3, trước khi đụng máy đích.
+    ĐỘT BIẾN: bỏ cổng ⇒ mã 0 ⇒ ĐỎ; bỏ vế `lam_lai_dang_luc` ⇒ ca lam_lai_do ĐỎ."""
+    h = _home_that(tmp_path, _KET_THUC, None)
+    _tl_db(h, _TL_YEN + [dang])
+    r = _chay(clone, "that", MOC_HOME=str(h))
+    assert r.returncode == 3, (r.returncode, r.stdout, r.stderr)
+    assert "1 video thay logo đang xử lý" in r.stderr
+
+
+@pytest.mark.skipif(shutil.which("sqlite3") is None, reason="cần sqlite3 CLI")
+def test_cong_thay_logo_khong_chan_video_khong_co_con_chay(clone, tmp_path):
+    """cho/cho_agy/cho_nguoi/xong/loi + lượt làm lại đã xong ⇒ không chặn. ĐỘT BIẾN: chặn mọi trạng thái chưa xong ⇒ ĐỎ."""
+    h = _home_that(tmp_path, _KET_THUC, None)
+    _tl_db(h, _TL_YEN)
+    r = _chay(clone, "that", MOC_HOME=str(h))
+    assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+    assert "video thay logo đang xử lý: 0" in r.stdout
+
+
+@pytest.mark.skipif(shutil.which("sqlite3") is None, reason="cần sqlite3 CLI")
+def test_cong_thay_logo_chua_co_db_la_0(clone, tmp_path):
+    r = _chay(clone, "that", MOC_HOME=str(_home_that(tmp_path, _KET_THUC, None)))
+    assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+    assert "video thay logo đang xử lý: 0" in r.stdout
+
+
+def test_cong_thay_logo_truy_van_truot_la_do_hong(clone):
+    """sqlite trượt trên thay_logo_log.db ⇒ mã 5 (phép đo hỏng), KHÔNG phải 3, và không đi tiếp. ĐỘT BIẾN: bỏ `|| tl_dang=""` ⇒
+    `set -e` thoát mã 1 (trùng 'sai máy') ⇒ ĐỎ."""
+    r = _chay(clone, "tl_hong")
+    assert r.returncode == 5, (r.returncode, r.stdout, r.stderr)
+    assert "thay logo" in r.stderr and "PHÉP ĐO HỎNG" in r.stderr
 
 
 @pytest.mark.skipif(shutil.which("sqlite3") is None, reason="cần sqlite3 CLI")

@@ -510,7 +510,8 @@ class ThayLogoWorker:
                "--files", str(self.data / "thay_logo"), "--nguon-video", r["nguon"], "--ffmpeg", self.ffmpeg,
                "--job-id", str(r["job_id"])] + ([] if man_ket is None else ["--man-ket", "1" if man_ket else "0"])
         tran = max(TRAN_GIAY_MIN, HE_SO_TRAN_GIAY * nguon.so_khung / (nguon.fps or 30.0))
-        con = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        con = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True,
+                               env=song_song.env_con())
         self.cons.dang_ky(con)
         tran *= song_song.he_so_tran(self.cons)  # nhiều con tranh CPU ⇒ trần nới gấp đôi (chỉ chế độ nhiều khe)
         self._ket_thuc_con(conn, r, d, ra, tran, con)

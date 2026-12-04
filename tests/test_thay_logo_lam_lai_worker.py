@@ -170,6 +170,31 @@ def san(tmp_path, monkeypatch):
     return San(tmp_path, monkeypatch)
 
 
+@pytest.mark.parametrize("ranh,mong", [("1", None), ("4", "2")])
+def test_con_lam_lai_nhan_env_ghim_luong(san, monkeypatch, ranh, mong):
+    """Con pha 2b mở với `env=song_song.env_con()`: nhiều khe ⇒ ghim 2 luồng; 1/1 ⇒ kế thừa nguyên (env=None).
+    ĐỘT BIẾN: bỏ `env=` ở Popen làm lại ⇒ ca "4" ĐỎ."""
+    from web import thay_logo_worker_song_song as ss
+    monkeypatch.setenv(ss.ENV_RANH, ranh)
+    monkeypatch.setenv(ss.ENV_BAN, ranh)
+    for k in ss.ENV_LUONG:
+        monkeypatch.delenv(k, raising=False)
+    env_thay: list = []
+
+    def popen(cmd, **k):
+        env_thay.append(k.get("env"))
+        return _GiaCon(san, cmd)
+    monkeypatch.setattr(lw, "subprocess", SimpleNamespace(Popen=popen, PIPE=subprocess.PIPE, TimeoutExpired=subprocess.TimeoutExpired))
+    assert san.w.mot_luot() == "da_lam_lai"
+    han = time.time() + 10  # nhiều khe: lượt làm lại chạy ở thread khe ⇒ chờ con được mở
+    while not env_thay and time.time() < han:
+        time.sleep(0.02)
+    san.w.stop(timeout=3)
+    assert len(env_thay) == 1
+    e = env_thay[0]
+    assert (e if e is None else e["OMP_NUM_THREADS"]) == mong
+
+
 # ---------------------------------------------------------------- thành công (ĐK-1, xvi, xvii)
 def test_thanh_cong_xong_mot_giao_dich_giu_goc_cu_va_ra(san):
     truoc = san.jv()
