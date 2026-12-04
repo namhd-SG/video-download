@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 from . import chu_mo, nhat_ky, quy_dao, render
+from .quy_dao.quyet_dinh import quyet_dinh_bat
 from .box_moi import BoxMoi
 from .duong_ong import KetQuaVideo, xu_ly_video as chay_loi
 from .nguon_khung import NguonKhungVideo
@@ -141,6 +142,18 @@ def tao_cap_truoc_sau(video_goc: str, video_ra: str | None, khung_render: dict[i
     return kq
 
 
+def _quyet_dinh_bat(cot_qd: dict, boxes: list[BoxMoi], *, giay_video: float, da_qua: float, vet_cu, mien_tay: bool):
+    """Chế độ `bat`: kết quả NHẬN (`cot_qd` từ `danh_gia_bong`) ⇒ QuyetDinh. Ngân sách nhánh qd = min(0,6·trần còn, 360 s) trừ giây đã dùng.
+    P0: chưa có render quỹ đạo ⇒ `co_render_qd=False`."""
+    try:
+        best = json.loads(cot_qd["qd_ket_qua"]) if cot_qd.get("qd_ket_qua") else None
+    except (TypeError, ValueError):
+        best = None
+    tran_con = max(600.0, 10.0 * giay_video)
+    return quyet_dinh_bat(cot_qd.get("qd_trang_thai"), best, con_lai_giay=min(0.6 * tran_con, 360.0) - da_qua, giay_video=giay_video,
+                          vet_cu=bool(vet_cu), box_tay=any(getattr(b, "nguon", "agy") == "tay" for b in boxes), mien_tay=mien_tay)
+
+
 def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path, *, nguon_video: str,
           ffmpeg: str, job_id: int | None = None, token_agy: int | None = None, man_ket_agy: bool | None = None,
           vet_cu: list | None = None, mien_tay: bool = False) -> dict:
@@ -160,12 +173,22 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
     t0 = time.time()
     try:
         nhat_ky.ghi_box_moi(conn, vid, boxes)
-        kq = chay_loi(nguon, boxes, vet_cu, mien_tay=mien_tay)
-        for k, v in enumerate(kq.vet):
+        che = quy_dao.che_do()
+        cot_qd: dict = {}
+        qd = None
+        if che == "bat":  # nhận TRƯỚC (đọc video gốc, không đụng đầu ra) rồi quyết định
+            cot_qd = quy_dao.danh_gia_bong(video, boxes)
+            qd = _quyet_dinh_bat(cot_qd, boxes, giay_video=nguon.so_khung() / (nguon.fps or 30.0), da_qua=time.time() - t0,
+                                 vet_cu=vet_cu, mien_tay=mien_tay)
+            cot_qd.update(qd_che_do=che, qd_quyet_dinh=qd.quyet_dinh, qd_ly_do=qd.ly_do)
+        cho_nguoi_bat = qd is not None and qd.quyet_dinh == "cho_nguoi"
+        kq = None if cho_nguoi_bat else chay_loi(nguon, boxes, vet_cu, mien_tay=mien_tay)
+        vets = kq.vet if kq else []
+        for k, v in enumerate(vets):
             nhat_ky.ghi_vet(conn, vid, k, v)
-        khung = render.gom_khung_render([v.khung_render for v in kq.vet])
+        khung = render.gom_khung_render([v.khung_render for v in vets])
         ra = None
-        if kq.trang_thai == "render" and khung:
+        if kq and kq.trang_thai == "render" and khung:
             render.render_video(video, khung, dau_ra, ffmpeg, luong=LUONG_OPENCV,
                                 khung_chan=render.gom_khung_render([v.khung_chan for v in kq.vet]))
             ra = dau_ra
@@ -180,16 +203,19 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
         # chốt giờ v2 TRƯỚC nhánh bong ⇒ giay_xu_ly/ket_thuc giữ nguyên nghĩa v2 (giây bong nằm riêng ở qd_giay/ch_giay)
         ket_thuc_v2 = time.time()
         # nhánh quỹ đạo v7 ở chế độ `bong`: chỉ GHI NHẬT KÝ, đầu ra vẫn là v2 (`tat` ⇒ không gọi bộ nhận)
-        cot_qd = quy_dao.danh_gia_bong(video, boxes) if quy_dao.che_do() == "bong" else {}
+        if che == "bong":
+            cot_qd = quy_dao.danh_gia_bong(video, boxes)
+        trang_thai, ly_do = (kq.trang_thai, kq.ly_do) if kq else ("cho_nguoi", f"quỹ đạo (bat) giao người: {qd.ly_do}")
         # nhánh chữ mờ bay ở chế độ `bong` (độc lập cờ quỹ đạo): chỉ GHI NHẬT KÝ `ch_*`; bỏ qua lượt có vết cũ / box tay (plan §2)
         cot_ch = (chu_mo.danh_gia_bong(video, cot_qd.get("qd_trang_thai"))
                   if chu_mo.che_do() == "bong" and not vet_cu and not mien_tay else {})
         nhat_ky.cap_nhat_video(
-            conn, vid, trang_thai=kq.trang_thai, ket_thuc=ket_thuc_v2, giay_xu_ly=round(ket_thuc_v2 - t0, 1),
-            rss_dinh_mb=_rss_dinh_mb(), loi_text=kq.ly_do[:2000] or None, duong_dan_track=nhat_ky.luu_track(thu_muc_file, vid, [v.track for v in kq.vet]),
-            duong_dan_sheet=tao_anh_soi(video, ra, kq, d / "sheet.jpg", hat=vid), **cap_anh, **cot_qd, **cot_ch)
-        return {"video_log_id": vid, "trang_thai": kq.trang_thai, "dau_ra": ra, "ly_do": kq.ly_do,
-                "vet_bi_bo": kq.vet_bi_bo, "nhay": [v.nhay for v in kq.vet]}
+            conn, vid, trang_thai=trang_thai, ket_thuc=ket_thuc_v2, giay_xu_ly=round(ket_thuc_v2 - t0, 1),
+            rss_dinh_mb=_rss_dinh_mb(), loi_text=ly_do[:2000] or None,
+            duong_dan_track=nhat_ky.luu_track(thu_muc_file, vid, [v.track for v in vets]) if kq else None,
+            duong_dan_sheet=tao_anh_soi(video, ra, kq, d / "sheet.jpg", hat=vid) if kq else None, **cap_anh, **cot_qd, **cot_ch)
+        return {"video_log_id": vid, "trang_thai": trang_thai, "dau_ra": ra, "ly_do": ly_do,
+                "vet_bi_bo": kq.vet_bi_bo if kq else [], "nhay": [v.nhay for v in vets]}
     except Exception as e:
         nhat_ky.cap_nhat_video(conn, vid, trang_thai="loi", loi_text=f"{type(e).__name__}: {e}"[:2000],
                                ket_thuc=time.time(), giay_xu_ly=round(time.time() - t0, 1))
