@@ -17,9 +17,10 @@ log = logging.getLogger(__name__)
 
 TEN_CO = "THAY_LOGO_QUY_DAO"
 Z_NGUONG, MAX_NGUONG = 16.0, 0.10
-# allowlist v1 (ĐK-V7-3): elip_a4 đa logo ⇒ loại; ho2 đục chờ nhánh Telea riêng
-ALLOWLIST = frozenset({"ho1", "icon_A3", "icon_A67"})
-QUY_DAO_LOAI = frozenset({"elip_a4"})
+# allowlist v2 (USER-CHỐT 04/12 11:2x: đợt đầu = logo đã đạt test + A4): icon_A4/elip_a4 vào để `bong` đếm `khop` cho ROI-2.
+# Khi có chế độ thay thật, A4 PHẢI thay đủ cả logo góc + nhãn đáy (đa logo) mới được bật. ho2 đục chờ nhánh Telea riêng.
+ALLOWLIST = frozenset({"ho1", "icon_A3", "icon_A67", "icon_A4"})
+QUY_DAO_LOAI: frozenset[str] = frozenset()
 DUNG_SAI_TI_LE, CANH_NGAN_TOI_THIEU = 0.02, 360
 FPS_TOI_THIEU, FPS_TOI_DA = 15.0, 61.0
 LECH_BOX_PX = 80.0   # tâm box agy xa tư thế dự đoán hơn ngưỡng (toạ độ 720×1280) ⇒ "ngoài quỹ đạo"
