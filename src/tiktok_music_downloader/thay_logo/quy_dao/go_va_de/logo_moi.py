@@ -22,7 +22,7 @@ def canh_phu(canh_cu, le=3):
 
 
 class LogoMoi:
-    def __init__(self, canh, duc=0.7, duong=None):
+    def __init__(self, canh, duc=0.3, duong=None):  # 0,3 = USER-CHỐT mọi logo
         if duong is None:
             from .nap import DUONG_LOGO_MOI  # nạp muộn: nap.py nhập module này
             duong = DUONG_LOGO_MOI

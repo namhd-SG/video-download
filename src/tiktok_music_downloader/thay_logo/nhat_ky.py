@@ -66,6 +66,8 @@ _COT_VIDEO_THEM_SAU = (("duong_dan_truoc", "TEXT"), ("duong_dan_sau", "TEXT"), (
                        # R3 (P3) ảnh thử ở `bong`: JSON [[truoc, sau], …], ms/khung thay_khung, ƯỚC giây render (chưa gồm mã hoá), lý do
                        ("qd_anh_thu_duong_dan", "TEXT"), ("qd_anh_thu_ms_khung", "REAL"), ("qd_anh_thu_uoc_giay_render", "REAL"),
                        ("qd_anh_thu_ly_do", "TEXT"),
+                       # cổng kiểm nội dung sau `khop`: JSON số đo {r_loi, r_mau, k_hat, rho_du, n_khung, dat, …} (quy_dao.kiem_noi_dung)
+                       ("qd_noi_dung", "TEXT"),
                        ("ch_trang_thai", "TEXT"), ("ch_muc", "TEXT"), ("ch_diem", "REAL"), ("ch_diem_p75", "REAL"),
                        ("ch_ty_le_bien", "REAL"), ("ch_box_ngoai", "REAL"), ("ch_n_mau", "INTEGER"), ("ch_seed", "INTEGER"),
                        ("ch_giay", "REAL"))

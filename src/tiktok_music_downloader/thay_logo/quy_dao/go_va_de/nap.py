@@ -30,7 +30,7 @@ def nap_ban_do(muc: str) -> BanDo:
     return BanDo(z["a"], z["aC"], a_hang_loi=A_HANG_LOI, loi=LOI)
 
 
-def nap_logo_moi(canh: int, duc: float = 0.7) -> LogoMoi:
+def nap_logo_moi(canh: int, duc: float = 0.3) -> LogoMoi:
     return LogoMoi(canh, duc, DUONG_LOGO_MOI)
 
 
