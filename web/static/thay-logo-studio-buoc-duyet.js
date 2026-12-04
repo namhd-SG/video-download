@@ -4,7 +4,8 @@
   const T = window.TL, ST = window.TL_STUDIO, { $, el } = T;
   const LOAI_LOI = [["sot_watermark", "Còn sót logo cũ"], ["sai_cho", "Đè sai chỗ"], ["che_phu_de", "Che phụ đề"], ["pha_noi_dung", "Phá nội dung"], ["khac", "Khác"]];
   const LOI_DG = { 403: "Bạn không đánh giá được video này.", 409: "Video chưa thay xong nên chưa đánh giá được.", 400: "Chọn lý do hỏng rồi gửi lại." };
-  let xemSau = true, moHongId = null, dangGui = false, batch = null, thongBaoPhu = "";
+  let xemSau = true, moHongId = null, dangGui = false, batch = null, thongBaoPhu = "", baoHong = null;
+  // Báo sau "Gửi Hỏng" khi máy chủ bật vá 3 (200 {hong}): {vid, chu, khoanh} — khoanh=true ⇒ kèm nút mở màn khoanh của video đó.
 
   async function guiDanhGia(v, body) {
     const r = await T.goi(`/api/thay-logo/videos/${v.id}/danh-gia`, {
@@ -12,7 +13,8 @@
     });
     if (!r.ok) return { ok: false, status: r.status };
     T.daCham.set(v.id, body.ket_qua); v.danh_gia = body.ket_qua;
-    return { ok: true };
+    const hong = r.status === 200 ? ((await r.json()) || {}).hong : null;  // 204 = cờ vá 3 tắt, như cũ
+    return { ok: true, hong };
   }
 
   async function chamMot(v, body) {
@@ -21,7 +23,10 @@
     try {
       const kq = await guiDanhGia(v, body);
       if (!kq.ok) { ST.baoLoiLo(LOI_DG[kq.status] || "Chưa gửi được đánh giá — thử lại sau."); return; }
-      moHongId = null; ST.veTatCa(); await ST.taiLai();
+      moHongId = null;
+      if (kq.hong && kq.hong.trang_thai) v.trang_thai = kq.hong.trang_thai;  // máy chủ đã đổi (cho_nguoi) ⇒ nút "Khoanh ngay" hiện ngay, không chờ tải lại
+      baoHong = kq.hong ? { vid: v.id, chu: T.chuSauHong(kq.hong), khoanh: kq.hong.nhanh === "khoanh_lo" && kq.hong.hong_hoan_tac === "khong_can" } : null;
+      ST.veTatCa(); await ST.taiLai();
     } catch (e) {
       if (!e || e.message !== "het_phien") ST.baoLoiLo("Chưa gửi được — kiểm tra mạng rồi thử lại.");
     } finally { dangGui = false; }
@@ -141,11 +146,28 @@
     return hop;
   }
 
+  // Dải báo sau Hỏng: câu theo nhánh máy chủ chọn + (nhánh khoanh chỗ lộ, bản lỗi không nằm trong bộ) nút "Khoanh ngay".
+  function veBaoHong() {
+    const hop = el("div", "st-hong-bao"); hop.setAttribute("role", "status");
+    hop.append(el("span", "grow", baoHong.chu));
+    const v = ST.S.videos.find((x) => x.id === baoHong.vid);
+    if (baoHong.khoanh && v && v.trang_thai === "cho_nguoi") {
+      const nut = el("button", "btn st-nut-khoanh", "Khoanh ngay"); nut.type = "button"; nut.disabled = T.tat;
+      nut.addEventListener("click", () => { baoHong = null; ST.moSua(v); });
+      hop.append(nut);
+    }
+    const dong = el("button", "btn", "Đóng"); dong.type = "button";
+    dong.addEventListener("click", () => { baoHong = null; veDuyet(); });
+    hop.append(dong);
+    return hop;
+  }
+
   function veDuyet() {
     const hop = $("st-b4"), b = ST.boDangMo();
     hop.replaceChildren();
     if (!b || hop.hidden) return;
     if (batch && batch.jobId !== b.job_id) batch = null;
+    if (baoHong) hop.append(veBaoHong());
     const xong = ST.S.videos.filter((v) => v.trang_thai === "xong");
     const choDuyet = xong.filter((v) => !v.danh_gia), daDat = xong.filter((v) => v.danh_gia === "dat");
     if (daDat.length > 0 && choDuyet.length === 0) hop.append(veBannerLuu(b, daDat));

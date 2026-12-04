@@ -77,8 +77,24 @@
   // Hook phụ: POST tạo lượt bị từ chối ⇒ khối nhập phát `document` event "tl-tao-luot-loi" {detail: {status, coVaoBo}} để tab nguồn tải lại
   // dữ liệu của mình (vd danh sách đã cũ). Module tab có thể khai thêm `dem()` ⇒ số trên nhãn tab = số video đã chọn từ tab đó.
 
+  // Vá 3 — Hỏng ⇒ Chờ người. Chữ loại lỗi dùng chung cho form Hỏng, nhãn danh sách và thông báo sau khi gửi.
+  const LOAI_LOI_CHU = { sot_watermark: "Còn sót logo cũ", sai_cho: "Đè sai chỗ", che_phu_de: "Che phụ đề", pha_noi_dung: "Phá nội dung", khac: "Khác" };
+  const TRAN_HONG = 3;  // = hong_lam_lai.TRAN_HONG (máy chủ)
+  // Nhãn "Hỏng lần n/3: <loại lỗi>" cho video đã bị member chấm Hỏng ít nhất một lần; "" nếu chưa.
+  const nhanHong = (v) => (v && v.hong_lan > 0 ? `Hỏng lần ${v.hong_lan}/${TRAN_HONG}` + (LOAI_LOI_CHU[v.hong_loai] ? `: ${LOAI_LOI_CHU[v.hong_loai]}` : "") : "");
+  // Câu báo sau "Gửi Hỏng" từ phản hồi 200 {hong: {hong_lan, nhanh, hong_hoan_tac}} (cờ THAY_LOGO_HONG_LAM_LAI bật).
+  function chuSauHong(kq) {
+    if (!kq) return "";
+    const lan = `lần ${kq.hong_lan}/${TRAN_HONG}`;
+    if (kq.hong_hoan_tac === "truot") return `Đã ghi Hỏng (${lan}) nhưng chưa rút được bản lỗi khỏi bộ — thử lại sau ít phút.`;
+    const dangRut = kq.hong_hoan_tac === "cho" ? "Đang rút bản lỗi khỏi bộ. " : "";
+    if (kq.nhanh === "khoanh_lo") return `${dangRut}Đã đưa về Việc cần bạn — khoanh chỗ còn lộ logo rồi bấm Làm lại (${lan}).`;
+    if (kq.hong_lan >= TRAN_HONG) return `${dangRut}Hỏng ${TRAN_HONG} lần — giữ bản gốc cho video này.`;
+    return `${dangRut}Đã giữ bản gốc cho video này (${lan}).`;
+  }
+
   window.TL = {
-    $, el, goi, goc, soiKy, phut, IDRE, linkDrive, loiText, lyDoDeHieu, sapCo, nhomCua, phanSo, tenVideo, ngayGio,
+    $, el, LOAI_LOI_CHU, nhanHong, chuSauHong, goi, goc, soiKy, phut, IDRE, linkDrive, loiText, lyDoDeHieu, sapCo, nhomCua, phanSo, tenVideo, ngayGio,
     // Lựa chọn của khối nhập — tạo Ở ĐÂY (file nạp đầu tiên), không ở khối nhập: module nguồn nhập (vd tab "Tải từ máy" khôi phục
     // phiên) có thể chạm vào nó từ một lời gọi API trả về TRƯỚC khi thay-logo-khoi-nhap.js kịp chạy (trình duyệt còn đang tải file đó).
     nhapChon: new Set(),

@@ -92,6 +92,7 @@
     const than = el("div", "st-viec-than");
     const [nhan, tone] = ST.nhanVideo(v);
     than.append(el("strong", "st-viec-ten", T.tenVideo(v)), el("span", `st-badge ${tone}`, nhan));
+    if (v.hong_lan > 0) than.append(el("p", "st-viec-nhac", ST.nhacVideo(v)));  // giữ gốc vì Hỏng: nói rõ lần + loại lỗi
     const nut = el("button", "btn", "Hoàn tác"); nut.type = "button"; nut.disabled = T.tat || dangGui;
     nut.addEventListener("click", () => guiBoQua(v, true, nut));
     the.append(biaNho(v), than, nut);

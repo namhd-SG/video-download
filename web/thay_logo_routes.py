@@ -241,7 +241,10 @@ SELECT v.id, v.job_id, v.nguon, v.trang_thai, v.cho_agy_tu, v.cap_nhat_luc, v.lo
        -- Lý do máy để ca "không chắc" (chuỗi kỹ thuật của lõi): trang đổi sang lời thường, không in nguyên văn.
        CASE WHEN v.trang_thai = 'cho_nguoi' THEN t.loi_text END AS ly_do_may,
        -- Lượt máy làm lại (plan khoanh-chạy-lại §3.7): cột THÔ — `/videos` luôn pop, cờ bật thì đổi thành `lam_lai`.
-       v.lam_lai_luc, v.lam_lai_dang_luc, v.lam_lai_xong_luc, v.lam_lai_ly_do, v.lam_lai_so_lan_thu
+       v.lam_lai_luc, v.lam_lai_dang_luc, v.lam_lai_xong_luc, v.lam_lai_ly_do, v.lam_lai_so_lan_thu,
+       -- Vá 3 (Hỏng ⇒ Chờ người): số lần member chấm Hỏng, nhánh, trạng thái rút bản lỗi, loại lỗi lần Hỏng gần nhất ⇒ nhãn "Hỏng lần n/3".
+       v.hong_lan, v.hong_nhanh, v.hong_hoan_tac,
+       (SELECT loai_loi FROM tl_danh_gia d WHERE d.video_id = v.video_log_id AND d.ket_qua = 'hong' ORDER BY luc DESC LIMIT 1) AS hong_loai
 FROM tl_job_video v JOIN tl_job j ON j.id = v.job_id LEFT JOIN tl_video t ON t.id = v.video_log_id
 """
 
