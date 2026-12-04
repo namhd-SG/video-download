@@ -1,11 +1,11 @@
-"""Cờ THAY_LOGO_QUY_DAO (PR-1: tat|bong): `tat` không gọi bộ nhận; `bong` chỉ ghi cột qd_* (đầu ra = v2); lỗi bộ nhận không làm hỏng job;
+"""Cờ THAY_LOGO_QUY_DAO (P0: tat|bong|bat): `tat` không gọi bộ nhận; `bong` chỉ ghi cột qd_* (đầu ra = v2); lỗi bộ nhận không làm hỏng job;
 cổng phạm vi khổ/fps; luật nhận + allowlist; phiên bản thuật toán đổi khi tài nguyên quỹ đạo đổi 1 byte."""
 import pytest
 
 from tiktok_music_downloader.thay_logo import nhat_ky, quy_dao
 
 
-@pytest.mark.parametrize("gt,mong", [(None, "tat"), ("tat", "tat"), ("bong", "bong"), (" BONG ", "bong"), ("bat", "tat"), ("x", "tat")])
+@pytest.mark.parametrize("gt,mong", [(None, "tat"), ("tat", "tat"), ("bong", "bong"), (" BONG ", "bong"), ("bat", "bat"), ("x", "tat")])
 def test_che_do(monkeypatch, gt, mong):
     if gt is None:
         monkeypatch.delenv(quy_dao.TEN_CO, raising=False)
