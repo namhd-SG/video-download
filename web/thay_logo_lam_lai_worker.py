@@ -60,7 +60,8 @@ def pha_2b(w, conn) -> str:
     if nhan != 1:
         return "ranh"
     ca = lam_lai.doc_ca(conn, r["video_log_id"])  # CHỤP lúc nhặt: ca thêm sau không bị đánh da_sua oan
-    w.chay_khe(f"lam-lai-{r['id']}", lambda c: _lam_mot(w, c, r, ca), conn)  # 1/1: tại chỗ; nhiều khe: thread riêng + kết nối riêng
+    w.chay_khe(f"lam-lai-{r['id']}", lambda c: _lam_mot(w, c, r, ca), conn,
+                hoan=lambda c, v=r["id"]: tw.song_song.hoan_nhan_lam_lai(c, v))  # 1/1: tại chỗ; nhiều khe: thread riêng + kết nối riêng
     return "da_lam_lai"
 
 
@@ -132,6 +133,7 @@ def _chay(w, conn, r, ca, scratch: Path) -> None:
     tran = max(tw.TRAN_GIAY_MIN, tw.HE_SO_TRAN_GIAY * _giay(r, t))
     con = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
     w.cons.dang_ky(con)
+    tran *= tw.song_song.he_so_tran(w.cons)  # nhiều con tranh CPU ⇒ trần gấp đôi (chỉ chế độ nhiều khe)
     try:
         out, err = con.communicate(timeout=tran)  # trần riêng từng con
     except subprocess.TimeoutExpired:

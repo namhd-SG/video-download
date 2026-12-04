@@ -136,6 +136,7 @@ class ThayLogoWorker:
         self.nghi, self.tran_dia_gb = nghi_giay, tran_dia_gb
         self._dung = threading.Event()
         self._thread: threading.Thread | None = None
+        self._khoi_luc: float | None = None  # `song_song.dong_ho()` lúc mở con gần nhất (chế độ nhiều khe)
         self.cons = song_song.QuanLyCon(self._dung)  # mọi tiến trình con pha nặng + thread giữ chúng
         self._lan_cuoi = "chua_chay"
         self.relay_bind = relay_bind
@@ -346,38 +347,47 @@ class ThayLogoWorker:
             conn.close()
 
     def _pha_nang(self, conn) -> str:
-        """Pha 2 rồi 2b. Cổng + số khe tính lại trước MỖI con. Một khe (1/1, mặc định): một con TẠI CHỖ rồi thôi — đúng hành vi cũ;
-        nhiều khe: mở con (thread riêng) tới khi đầy khe hoặc hết việc, rồi quay lại nhịp (pha 1 vẫn chạy trong lúc con chạy)."""
-        nhieu, kq, da_mo = song_song.nhieu_khe(), "ranh", 0
-        while True:
-            so, ly_do = song_song.tinh_so_khe(self)
-            song_song.ghi_log_khe(self, so, ly_do)
-            if so == 0:
-                return "da_xu_ly" if da_mo else ("nhuong_lane_tai" if ly_do == "gate_tai" else "cho_ram")
-            if self.cons.so_luong() >= so:  # đã đầy khe (kể cả khi vừa hạ cấu hình): KHÔNG giết con nào, chỉ không mở thêm
-                return "da_xu_ly" if da_mo else "day_khe"
-            kq = self._pha_2(conn)
-            if kq == "ranh" and lam_lai.khoanh_chay_lai_bat():  # pha 2b: máy làm lại với chỗ đã khoanh (chỉ khi pha 2 rảnh)
-                from web import thay_logo_lam_lai_worker
-                kq = thay_logo_lam_lai_worker.pha_2b(self, conn)
-            if kq == "ranh":
-                return "da_xu_ly" if da_mo else "ranh"
-            da_mo += 1
-            if not nhieu:
-                return kq
+        """Pha 2 rồi 2b. Cổng + số khe tính lại trước MỖI con. 1/1 (mặc định): một con TẠI CHỖ rồi thôi — đúng hành vi cũ.
+        Nhiều khe: mỗi nhịp mở TỐI ĐA MỘT con (thread riêng), và chỉ khi con trước đã chạy ≥ GIAY_KHOI_DONG_GIUA_CON — RAM/load chưa kịp phản
+        ánh con vừa mở thì cổng rảnh/bận còn đo sai; mở dồn một lúc là qua mặt cổng. Pha 1 vẫn chạy trong lúc con chạy."""
+        nhieu = song_song.nhieu_khe()
+        so, ly_do = song_song.tinh_so_khe(self)
+        song_song.ghi_log_khe(self, so, ly_do)
+        if so == 0:
+            return "nhuong_lane_tai" if ly_do == "gate_tai" else "cho_ram"
+        dang = self.cons.so_luong()
+        if dang >= so:  # đầy khe (kể cả khi vừa hạ cấu hình): KHÔNG giết con nào, chỉ không mở thêm
+            return "day_khe"
+        if nhieu and dang > 0 and self._khoi_luc is not None and song_song.dong_ho() - self._khoi_luc < song_song.GIAY_KHOI_DONG_GIUA_CON:
+            return "cho_khoi_dong"
+        kq = self._pha_2(conn)
+        if kq == "ranh" and lam_lai.khoanh_chay_lai_bat():  # pha 2b: máy làm lại với chỗ đã khoanh (chỉ khi pha 2 rảnh)
+            from web import thay_logo_lam_lai_worker
+            kq = thay_logo_lam_lai_worker.pha_2b(self, conn)
+        return kq
 
-    def chay_khe(self, ten: str, ham: Callable[[sqlite3.Connection], None], conn) -> None:
-        """Chạy `ham(conn)`: tại chỗ khi cấu hình 1/1 (đúng cũ); ngược lại ở thread riêng với KẾT NỐI RIÊNG (không dùng chung `conn`)."""
+    def chay_khe(self, ten: str, ham: Callable[[sqlite3.Connection], None], conn,
+                 hoan: Callable[[sqlite3.Connection], None] | None = None) -> None:
+        """Chạy `ham(conn)`: tại chỗ khi cấu hình 1/1 (đúng cũ); ngược lại ở thread riêng với KẾT NỐI RIÊNG (không dùng chung `conn`).
+        Thread khe: BẤT KỲ lỗi nào thoát khỏi `ham` (kể cả mở kết nối, hay chính nhánh xử lý lỗi của nó ném) ⇒ `hoan` trả dòng đã nhặt về
+        hàng chờ bằng kết nối MỚI có thử lại — dòng không được kẹt `dang_chay` / `lam_lai_dang_luc` tới lần khởi động sau."""
         if not song_song.nhieu_khe():
             ham(conn)
             return
+        self._khoi_luc = song_song.dong_ho()
 
         def trong_thread() -> None:
-            c = self._mo()
+            c = None
             try:
+                c = self._mo()
                 ham(c)
+            except Exception:
+                log.exception("thay logo: khe %s lỗi — trả việc về hàng chờ", ten)
+                if hoan is not None:
+                    song_song.hoan_co_thu_lai(self._mo, hoan, ten, self._dung)
             finally:
-                c.close()
+                if c is not None:
+                    c.close()
         self.cons.giao(ten, trong_thread)
 
     def _don_dinh_ky(self, conn) -> None:
@@ -475,7 +485,8 @@ class ThayLogoWorker:
                 continue
             if not song_song.nhan_viec(conn, r["id"], "cho_agy", "dang_chay"):  # nguyên tử: khe khác đã lấy dòng này ⇒ bỏ qua
                 continue
-            self.chay_khe(f"v{r['id']}", lambda c, r=r, ts=ts, b=boxes, m=man_ket: self._chay_con_an_toan(c, r, ts, b, m), conn)
+            self.chay_khe(f"v{r['id']}", lambda c, r=r, ts=ts, b=boxes, m=man_ket: self._chay_con_an_toan(c, r, ts, b, m), conn,
+                          hoan=lambda c, v=r["id"]: song_song.hoan_nhan_pha_2(c, v))
             return "da_xu_ly"
         return "ranh"
 
@@ -501,6 +512,7 @@ class ThayLogoWorker:
         tran = max(TRAN_GIAY_MIN, HE_SO_TRAN_GIAY * nguon.so_khung / (nguon.fps or 30.0))
         con = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
         self.cons.dang_ky(con)
+        tran *= song_song.he_so_tran(self.cons)  # nhiều con tranh CPU ⇒ trần nới gấp đôi (chỉ chế độ nhiều khe)
         self._ket_thuc_con(conn, r, d, ra, tran, con)
 
     def _giu_video(self, r, video_log_id, ra) -> bool:

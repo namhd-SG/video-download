@@ -126,7 +126,15 @@ def san(tmp_path, monkeypatch):
     monkeypatch.setattr(w, "ram_du", lambda: True)
     monkeypatch.setattr(tw, "_cv", lambda: (SimpleNamespace(doc_ket_qua=lambda ts, hop, vid: ([], None)), None))
     monkeypatch.setattr(w.hop, "doc_ket_qua", lambda vid: {})  # agy đã có kết quả
-    s = SimpleNamespace(w=w, log=log_con, goc=goc, tmp=tmp_path)
+    gio = [1000.0]
+    monkeypatch.setattr(ss, "dong_ho", lambda: gio[0])  # giờ TIÊM: khởi động giữa hai con không phụ thuộc đồng hồ thật
+    s = SimpleNamespace(w=w, log=log_con, goc=goc, tmp=tmp_path, gio=gio)
+
+    def nhip(n=1, tien=ss.GIAY_KHOI_DONG_GIUA_CON + 1):  # n nhịp mot_luot, mỗi nhịp cách nhau quá thời gian khởi động
+        for _ in range(n):
+            gio[0] += tien
+            w.mot_luot()
+    s.nhip = nhip
 
     def tao(n):
         conn = w._mo()
@@ -267,11 +275,12 @@ def test_lam_lai_nhan_viec_nguyen_tu(san):
 def test_nhieu_khe_moi_video_chay_dung_mot_lan_va_toi_da_4(san, monkeypatch):
     monkeypatch.setenv(ss.ENV_RANH, "4")
     monkeypatch.setenv(ss.ENV_BAN, "4")
+    monkeypatch.setenv("FAKE_SLEEP", "0.8")
     ids = san.tao(8)
-    assert san.w.mot_luot() == "da_xu_ly"
+    san.nhip()
     han = time.time() + 20
     while time.time() < han and not all(san.trang_thai(v)["trang_thai"] == "cho_nguoi" for v in ids):
-        san.w.mot_luot()  # mỗi nhịp mở thêm tới khi hết việc
+        san.nhip()  # mỗi nhịp mở tối đa một con
         time.sleep(0.05)
     assert _cho(lambda: san.w.cons.so_luong() == 0)
     dinh, bd, kt = san.vet()
@@ -314,7 +323,7 @@ def test_stop_giet_moi_con_va_de_nguyen_dang_chay(san, monkeypatch):
     pid_dir.mkdir()
     monkeypatch.setenv("FAKE_PID_DIR", str(pid_dir))
     ids = san.tao(3)
-    san.w.mot_luot()
+    san.nhip(3)
     assert _cho(lambda: len(list(pid_dir.glob("*.pid"))) == 3)
     pids = [int(p.stem) for p in pid_dir.glob("*.pid")]
     t = time.time()
@@ -345,7 +354,159 @@ def test_tran_thoi_gian_ap_rieng_tung_con(san, monkeypatch):
     monkeypatch.setattr(tw, "HE_SO_TRAN_GIAY", 0)
     ids = san.tao(3)
     t = time.time()
-    san.w.mot_luot()
+    san.nhip(3)
     assert _cho(lambda: all(san.trang_thai(v)["trang_thai"] == "loi" for v in ids), 20)
     assert time.time() - t < 15
     assert all("quá lâu" in san.trang_thai(v)["loi_text"] for v in ids)
+
+
+# ---------------------------------------------------------------- sửa 1: mỗi nhịp tối đa MỘT con + khởi động giữa hai con
+def test_moi_nhip_toi_da_mot_con_va_cho_khoi_dong(san, monkeypatch):
+    monkeypatch.setenv(ss.ENV_RANH, "4")
+    monkeypatch.setenv(ss.ENV_BAN, "4")
+    monkeypatch.setenv("FAKE_SLEEP", "60")
+    _may(monkeypatch, free=90, load1=0.1)
+    san.tao(6)
+    san.w.mot_luot()
+    assert _cho(lambda: san.vet()[1] == 1)
+    time.sleep(0.3)
+    assert san.vet()[1] == 1  # một nhịp ⇒ đúng 1 con dù còn 3 khe trống
+    san.gio[0] += ss.GIAY_KHOI_DONG_GIUA_CON - 1
+    assert san.w.mot_luot() == "cho_khoi_dong"
+    time.sleep(0.3)
+    assert san.vet()[1] == 1  # chưa đủ 30 s
+    san.gio[0] += 2
+    san.w.mot_luot()
+    assert _cho(lambda: san.vet()[1] == 2)
+    time.sleep(0.3)
+    assert san.vet()[1] == 2  # sau khởi động: mở đúng thêm 1
+
+
+# ---------------------------------------------------------------- sửa 2: dòng đã nhặt không bị kẹt khi thread khe hỏng
+def _mo_hong_mot_lan_o_thread_khe(w, monkeypatch):
+    that, dem = w._mo, []
+
+    def mo():
+        if threading.current_thread().name.startswith("tl-khe-") and not dem:
+            dem.append(1)
+            raise sqlite3.OperationalError("database is locked")
+        return that()
+    monkeypatch.setattr(w, "_mo", mo)
+    return dem
+
+
+def test_thread_khe_khong_mo_duoc_ket_noi_thi_tra_dong_ve_cho_agy(san, monkeypatch):
+    monkeypatch.setenv(ss.ENV_RANH, "4")
+    monkeypatch.setenv(ss.ENV_BAN, "4")
+    (vid,) = san.tao(1)
+    dem = _mo_hong_mot_lan_o_thread_khe(san.w, monkeypatch)
+    monkeypatch.setattr(ss.threading.Event, "wait", lambda self, t=None: False)  # khỏi chờ giữa các lần thử
+    san.w.mot_luot()
+    assert _cho(lambda: dem and san.w.cons.so_luong() == 0)
+    assert san.trang_thai(vid)["trang_thai"] == "cho_agy"
+    assert san.log.read_text() == ""  # con chưa hề chạy
+
+
+def test_nhanh_loi_cua_khe_cung_ném_thi_van_tra_dong(san, monkeypatch):
+    monkeypatch.setenv(ss.ENV_RANH, "4")
+    monkeypatch.setenv(ss.ENV_BAN, "4")
+    (vid,) = san.tao(1)
+
+    def hong(*a, **k):
+        raise RuntimeError("nổ")
+    monkeypatch.setattr(san.w, "_chay_con", hong)
+    monkeypatch.setattr(san.w, "_ket_thuc", hong)  # cả nhánh xử lý lỗi cũng nổ
+    san.w.mot_luot()
+    assert _cho(lambda: san.w.cons.so_luong() == 0 and san.trang_thai(vid)["trang_thai"] == "cho_agy")
+
+
+def test_lam_lai_thread_khe_hong_thi_bo_dau_da_nhat(san, monkeypatch):
+    from web import thay_logo_lam_lai_worker as lw
+    monkeypatch.setenv(ss.ENV_RANH, "4")
+    monkeypatch.setenv(ss.ENV_BAN, "4")
+    (vid,) = san.tao(1)
+    conn = san.w._mo()
+    conn.execute("UPDATE tl_job_video SET trang_thai='cho_nguoi', lam_lai_luc=1 WHERE id=?", (vid,))
+    conn.commit()
+    dem = _mo_hong_mot_lan_o_thread_khe(san.w, monkeypatch)
+    monkeypatch.setattr(ss.threading.Event, "wait", lambda self, t=None: False)
+    assert lw.pha_2b(san.w, conn) == "da_lam_lai"
+    assert _cho(lambda: dem and san.w.cons.so_luong() == 0)
+    assert conn.execute("SELECT lam_lai_dang_luc, lam_lai_xong_luc FROM tl_job_video WHERE id=?", (vid,)).fetchone()[:] == (None, None)
+    conn.close()
+
+
+def test_hoan_co_thu_lai_het_lan_van_khong_ném(caplog):
+    def mo():
+        raise sqlite3.OperationalError("khoá")
+    assert ss.hoan_co_thu_lai(mo, lambda c: None, "x", threading.Event(), lan=2, cach_giay=0.0) is False
+
+
+# ---------------------------------------------------------------- sửa 3: trần thời gian nới gấp đôi khi có con khác
+class _ConGia:
+    def poll(self):
+        return None
+
+
+def test_he_so_tran_theo_so_con_va_che_do(monkeypatch):
+    ql = ss.QuanLyCon(threading.Event())
+    ql.dang_ky(_ConGia())
+    monkeypatch.setenv(ss.ENV_RANH, "4")
+    assert ss.he_so_tran(ql) == 1  # chỉ con của mình
+    ql.dang_ky(_ConGia())
+    assert ss.he_so_tran(ql) == ss.HE_SO_TRAN_NHIEU_CON == 2
+    monkeypatch.delenv(ss.ENV_RANH)
+    assert ss.he_so_tran(ql) == 1  # 1/1 ⇒ không đổi
+
+
+def test_tran_cua_con_duoc_nhan_doi_khi_co_con_khac(san, monkeypatch):
+    monkeypatch.setenv(ss.ENV_RANH, "4")
+    (vid,) = san.tao(1)
+    conn = san.w._mo()
+    r = conn.execute("SELECT * FROM tl_job_video WHERE id=?", (vid,)).fetchone()
+    thay = []
+    monkeypatch.setattr(san.w, "_ket_thuc_con", lambda c, r, d, ra, tran, con: (thay.append(tran), con.communicate()))
+    ts = SimpleNamespace(so_khung=30, fps=30.0)
+    san.w.cons.dang_ky(_ConGia())  # một con khác đang chạy
+    san.w._chay_con(conn, r, ts, [], None)
+    san.w.cons._cons.clear()
+    san.w._chay_con(conn, r, ts, [], None)
+    monkeypatch.delenv(ss.ENV_RANH)
+    san.w._chay_con(conn, r, ts, [], None)
+    conn.close()
+    assert thay == [2 * tw.TRAN_GIAY_MIN, tw.TRAN_GIAY_MIN, tw.TRAN_GIAY_MIN]
+
+
+# ---------------------------------------------------------------- sửa 5: tắt máy dùng MỘT hạn chung
+KHONG_CHET = ("import signal, time; signal.signal(signal.SIGTERM, signal.SIG_IGN); time.sleep(60)")
+
+
+def _con_lo_term():
+    import subprocess
+    import sys
+    return subprocess.Popen([sys.executable, "-c", KHONG_CHET], start_new_session=True)
+
+
+def test_dung_tat_ca_ba_con_lo_term_mat_xap_xi_mot_han(monkeypatch):
+    monkeypatch.setattr(ss, "HAN_TERM_GIAY", 1.5)
+    ql = ss.QuanLyCon(threading.Event())
+    cons = [_con_lo_term() for _ in range(3)]
+    time.sleep(0.5)  # để con kịp cài SIG_IGN
+    for c in cons:
+        ql.dang_ky(c)
+    t = time.time()
+    ql.dung_tat_ca(timeout=2)
+    mat = time.time() - t
+    assert all(c.poll() is not None for c in cons)
+    assert 1.4 <= mat < 3.3, mat  # nối tiếp sẽ ≥ 3 × 1.5 = 4.5 s
+
+
+def test_con_dang_ky_sau_stop_van_bi_kill(monkeypatch):
+    monkeypatch.setattr(ss, "HAN_TERM_GIAY", 1.0)
+    dung = threading.Event()
+    ql = ss.QuanLyCon(dung)
+    c = _con_lo_term()
+    time.sleep(0.5)
+    dung.set()
+    ql.dang_ky(c)  # sinh ra SAU khi stop đã quét
+    assert _cho(lambda: c.poll() is not None, 5)

@@ -26,7 +26,19 @@ MAC_DINH_RANH, MAC_DINH_BAN = 1, 1  # deploy không đổi gì; bật song song 
 KHE_MIN, KHE_MAX = 1, 8
 RANH_RAM_FREE_PCT = 60  # máy rảnh: RAM free ≥ ngưỡng này
 RANH_LOAD_THEO_NHAN = 0.5  # … VÀ load1 < hệ số × số nhân CPU
-HAN_TERM_GIAY = 5  # như stop() cũ: TERM, chờ 5 s, KILL, chờ 5 s
+HAN_TERM_GIAY = 5  # như stop() cũ: TERM, chờ 5 s (hạn CHUNG cho mọi con), KILL, chờ 5 s
+GIAY_KHOI_DONG_GIUA_CON = 30  # nhiều khe: con kế tiếp chỉ mở sau ≥ ngần này giây kể từ con trước (cho RAM/load kịp phản ánh)
+HE_SO_TRAN_NHIEU_CON = 2  # nhiều con chạy cùng lúc tranh CPU ⇒ trần thời gian mỗi con nới gấp đôi
+
+
+def dong_ho() -> float:
+    """Đồng hồ đơn điệu — tách hàm để test tiêm giờ."""
+    return time.monotonic()
+
+
+def he_so_tran(cons: "QuanLyCon") -> int:
+    """Gọi SAU khi đã đăng ký con của mình: còn con khác đang chạy (tổng > 1) và ở chế độ nhiều khe ⇒ nới trần. 1/1 ⇒ luôn 1."""
+    return HE_SO_TRAN_NHIEU_CON if nhieu_khe() and len(cons.dang_chay()) > 1 else 1
 
 
 # ---------------------------------------------------------------- cấu hình
@@ -102,6 +114,39 @@ def nhan_viec(conn, vid: int, tu: str, sang: str) -> bool:
     return n == 1
 
 
+def hoan_nhan_pha_2(conn, vid: int) -> None:
+    """Trả dòng pha 2 đã nhặt về hàng chờ agy. Có điều kiện: dòng đã sang trạng thái cuối thì KHÔNG đụng."""
+    conn.execute("UPDATE tl_job_video SET trang_thai='cho_agy', cap_nhat_luc=? WHERE id=? AND trang_thai='dang_chay'", (time.time(), vid))
+    conn.commit()
+
+
+def hoan_nhan_lam_lai(conn, vid: int) -> None:
+    """Bỏ dấu đã nhặt của pha 2b (chưa xong ⇒ lượt sau nhặt lại)."""
+    conn.execute("UPDATE tl_job_video SET lam_lai_dang_luc=NULL WHERE id=? AND lam_lai_dang_luc IS NOT NULL AND lam_lai_xong_luc IS NULL",
+                 (vid,))
+    conn.commit()
+
+
+def hoan_co_thu_lai(mo: Callable, hoan: Callable, ten: str, dung: threading.Event, lan: int = 3, cach_giay: float = 0.5) -> bool:
+    """Chạy `hoan(conn)` với kết nối MỚI, thử lại `lan` lần. Hết lần vẫn trượt ⇒ log error (quét khởi động lần sau sẽ cứu)."""
+    for i in range(lan):
+        conn = None
+        try:
+            conn = mo()
+            hoan(conn)
+            log.warning("thay logo: khe %s — đã trả việc về hàng chờ", ten)
+            return True
+        except Exception as e:  # noqa: BLE001
+            log.warning("thay logo: khe %s — trả việc lần %d/%d trượt (%s: %s)", ten, i + 1, lan, type(e).__name__, e)
+        finally:
+            if conn is not None:
+                conn.close()
+        if i + 1 < lan:
+            dung.wait(cach_giay)
+    log.error("thay logo: khe %s — KHÔNG trả được việc về hàng chờ (kẹt tới lần khởi động sau)", ten)
+    return False
+
+
 # ---------------------------------------------------------------- quản lý tiến trình con + thread
 def gui_nhom(con: subprocess.Popen, sig) -> None:
     """Cả NHÓM tiến trình (con + ffmpeg cháu): giết riêng con thì ffmpeg thành mồ côi."""
@@ -123,8 +168,14 @@ class QuanLyCon:
     def dang_ky(self, con: subprocess.Popen) -> None:
         with self._khoa:
             self._cons.add(con)
-        if self._dung.is_set():  # stop() đã quét xong trước khi con này sinh ra ⇒ tự TERM, khỏi mồ côi
+        if self._dung.is_set():  # stop() đã quét xong trước khi con này sinh ra ⇒ TERM, rồi KILL sau hạn (cùng cách leo thang)
             gui_nhom(con, signal.SIGTERM)
+            def kill_neu_con():
+                if con.poll() is None:
+                    gui_nhom(con, signal.SIGKILL)
+            tm = threading.Timer(HAN_TERM_GIAY, kill_neu_con)
+            tm.daemon = True
+            tm.start()
 
     def huy(self, con: subprocess.Popen) -> None:
         with self._khoa:
@@ -152,20 +203,27 @@ class QuanLyCon:
             self._luong.append(t)
         t.start()
 
+    @staticmethod
+    def _cho_chet(cons: list, han_giay: float) -> list:
+        """Chờ tới HẠN CHUNG; trả các con còn sống."""
+        han = time.monotonic() + han_giay
+        con_lai = [c for c in cons if c.poll() is None]
+        while con_lai and time.monotonic() < han:
+            time.sleep(0.05)
+            con_lai = [c for c in con_lai if c.poll() is None]
+        return con_lai
+
     def dung_tat_ca(self, timeout: float) -> None:
-        """TERM MỌI nhóm con, KILL con nào quá `HAN_TERM_GIAY`, rồi join thread có trần. Không chờ vô hạn."""
+        """TERM MỌI nhóm con; chung MỘT hạn `HAN_TERM_GIAY`; KILL mọi con sót trong một lượt; chờ thêm một hạn; rồi join thread có trần.
+        Tổng thời gian ~ hạn, không nhân với số con."""
         cons = self.dang_chay()
         for c in cons:
             gui_nhom(c, signal.SIGTERM)
-        for c in cons:
-            try:
-                c.wait(timeout=HAN_TERM_GIAY)
-            except subprocess.TimeoutExpired:
-                gui_nhom(c, signal.SIGKILL)
-                try:
-                    c.wait(timeout=HAN_TERM_GIAY)
-                except subprocess.TimeoutExpired:
-                    log.error("thay logo: tiến trình con %s không chết sau KILL", c.pid)
+        sot = self._cho_chet(cons, HAN_TERM_GIAY)
+        for c in sot:
+            gui_nhom(c, signal.SIGKILL)
+        for c in self._cho_chet(sot, HAN_TERM_GIAY):
+            log.error("thay logo: tiến trình con %s không chết sau KILL", c.pid)
         han = time.monotonic() + timeout
         with self._khoa:
             luong = list(self._luong)
