@@ -1,6 +1,7 @@
-"""Nhánh QUỸ ĐẠO (v7) cho thay logo — PR-1 chỉ chế độ `bong`: chạy bộ nhận, GHI NHẬT KÝ, KHÔNG đổi đầu ra (render vẫn là v2).
+"""Nhánh QUỸ ĐẠO (v7) cho thay logo. `bong`: chạy bộ nhận, GHI NHẬT KÝ, KHÔNG đổi đầu ra (render vẫn là v2).
 
-Cờ `THAY_LOGO_QUY_DAO` = `tat` (mặc định) | `bong`. `bat` (nhánh render quỹ đạo) là PR-2 — giá trị lạ đều coi như `tat`.
+Cờ `THAY_LOGO_QUY_DAO` = `tat` (mặc định) | `bong` | `bat`. `bat` = nhận trước rồi `quyet_dinh.quyet_dinh_bat` chọn render_qd|v2|cho_nguoi
+(P0: chưa có render quỹ đạo ⇒ rơi v2, riêng A4 ⇒ cho_nguoi). Giá trị lạ đều coi như `tat`.
 `danh_gia_bong` không bao giờ ném lỗi: lỗi ⇒ `qd_trang_thai = 'loi'`, video vẫn xong như v2.
 """
 from __future__ import annotations
@@ -29,9 +30,9 @@ TRANG_THAI = ("khop", "khong_khop", "ngoai_pham_vi_kho", "ngoai_pham_vi_fps", "n
 
 def che_do() -> str:
     v = os.environ.get(TEN_CO, "tat").strip().lower()
-    if v not in ("tat", "bong"):
+    if v not in ("tat", "bong", "bat"):
         if v:
-            log.warning("%s=%r không hỗ trợ ở bản này (chỉ tat|bong) ⇒ coi như tat", TEN_CO, v)
+            log.warning("%s=%r không hỗ trợ (chỉ tat|bong|bat) ⇒ coi như tat", TEN_CO, v)
         return "tat"
     return v
 

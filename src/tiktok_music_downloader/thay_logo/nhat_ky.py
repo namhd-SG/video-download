@@ -60,6 +60,9 @@ _COT_VIDEO_THEM_SAU = (("duong_dan_truoc", "TEXT"), ("duong_dan_sau", "TEXT"), (
                        ("qd_trang_thai", "TEXT"), ("qd_ket_qua", "TEXT"), ("qd_z", "REAL"), ("qd_max", "REAL"),
                        ("qd_z_thu2", "REAL"), ("qd_box_ngoai_qd", "REAL"), ("qd_giay", "REAL"), ("qd_n_mau", "INTEGER"),
                        ("qd_seed", "INTEGER"),
+                       # `bat` (R2): chế độ cờ, quyết định render_qd|v2|cho_nguoi + lý do, A sau gỡ, giây render, JSON vùng logo đã thay
+                       ("qd_che_do", "TEXT"), ("qd_quyet_dinh", "TEXT"), ("qd_ly_do", "TEXT"), ("qd_a_sau_go", "REAL"),
+                       ("qd_giay_render", "REAL"), ("qd_logo_da_thay", "TEXT"),
                        ("ch_trang_thai", "TEXT"), ("ch_muc", "TEXT"), ("ch_diem", "REAL"), ("ch_diem_p75", "REAL"),
                        ("ch_ty_le_bien", "REAL"), ("ch_box_ngoai", "REAL"), ("ch_n_mau", "INTEGER"), ("ch_seed", "INTEGER"),
                        ("ch_giay", "REAL"))
