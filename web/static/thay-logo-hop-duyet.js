@@ -72,6 +72,8 @@
     try {
       const r = await T.goi(`/api/thay-logo/videos/${v.id}/danh-gia`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       if (!r.ok) { T.loi(LOI_GUI[r.status] || "Chưa gửi được đánh giá. Thử lại sau ít phút."); return; }
+      // Vá 3 bật ⇒ 200 {hong}: báo video đi đâu (Việc cần bạn / giữ gốc). 204 = cờ tắt, như cũ.
+      if (r.status === 200) { const kq = (await r.json()) || {}; if (kq.hong) T.loi(T.chuSauHong(kq.hong)); }
       // Bỏ video khỏi hàng chờ NGAY (không đợi tải lại): `daCham` giữ kết quả để một phản hồi tải đã bay trước lúc chấm không đưa nó về.
       T.daCham.set(v.id, body.ket_qua); v.danh_gia = body.ket_qua;
       const x = T.videos.find((a) => a.id === v.id); if (x) x.danh_gia = body.ket_qua;

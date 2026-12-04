@@ -47,6 +47,7 @@
     return laCham(v) ? [NHAN.cham, "warn"] : [NHAN.dang_do, "run"];
   }
   function nhacVideo(v) {
+    if (v.trang_thai === "cho_nguoi" && v.hong_lan > 0) return T.nhanHong(v) + (v.bo_qua_luc ? "" : " · khoanh chỗ còn lộ");  // vá 3: về đây vì member chấm Hỏng
     if (v.trang_thai === "cho_nguoi") return v.so_box > 0 ? NHAC.chua_chac : NHAC.khong_thay;
     if (v.trang_thai === "loi") return NHAC.loi;
     return laCham(v) ? NHAC.cham : "";
