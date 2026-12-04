@@ -142,16 +142,39 @@ def tao_cap_truoc_sau(video_goc: str, video_ra: str | None, khung_render: dict[i
     return kq
 
 
+def _con_lai_qd(giay_video: float, da_qua: float) -> float:
+    """Ngân sách nhánh qd = min(0,6·trần còn, 360 s) trừ giây đã dùng."""
+    return min(0.6 * max(600.0, 10.0 * giay_video), 360.0) - da_qua
+
+
 def _quyet_dinh_bat(cot_qd: dict, boxes: list[BoxMoi], *, giay_video: float, da_qua: float, vet_cu, mien_tay: bool):
-    """Chế độ `bat`: kết quả NHẬN (`cot_qd` từ `danh_gia_bong`) ⇒ QuyetDinh. Ngân sách nhánh qd = min(0,6·trần còn, 360 s) trừ giây đã dùng.
-    P0: chưa có render quỹ đạo ⇒ `co_render_qd=False`."""
+    """Chế độ `bat`: kết quả NHẬN (`cot_qd` từ `danh_gia_bong`) ⇒ (QuyetDinh, best). `co_render_qd` = mục của best có cấu hình render (P2)."""
     try:
         best = json.loads(cot_qd["qd_ket_qua"]) if cot_qd.get("qd_ket_qua") else None
     except (TypeError, ValueError):
         best = None
-    tran_con = max(600.0, 10.0 * giay_video)
-    return quyet_dinh_bat(cot_qd.get("qd_trang_thai"), best, con_lai_giay=min(0.6 * tran_con, 360.0) - da_qua, giay_video=giay_video,
-                          vet_cu=bool(vet_cu), box_tay=any(getattr(b, "nguon", "agy") == "tay" for b in boxes), mien_tay=mien_tay)
+    co_render = bool(best) and quy_dao.CAU_HINH.get(best.get("muc"), {}).get("cho_phep_bat", False)
+    return quyet_dinh_bat(cot_qd.get("qd_trang_thai"), best, con_lai_giay=_con_lai_qd(giay_video, da_qua), giay_video=giay_video,
+                          vet_cu=bool(vet_cu), box_tay=any(getattr(b, "nguon", "agy") == "tay" for b in boxes), mien_tay=mien_tay,
+                          co_render_qd=co_render), best
+
+
+def _thu_render_qd(video: str, dau_ra: str, ffmpeg: str, best: dict, cot_qd: dict, *, ngan_sach: float) -> str | None:
+    """Render quỹ đạo; thành công ⇒ dau_ra + ghi `qd_giay_render`/`qd_logo_da_thay`. Lỗi/quá ngân sách ⇒ None (v2 làm tiếp) + `qd_quyet_dinh='v2'`."""
+    from .quy_dao.render_quy_dao import QuaNganSach, render_quy_dao
+    try:
+        kq = render_quy_dao(video, dau_ra, ffmpeg, best, ngan_sach_giay=ngan_sach, luong=LUONG_OPENCV)
+    except QuaNganSach as e:
+        log.warning("thay logo qd: %s ⇒ v2", e)
+        cot_qd.update(qd_quyet_dinh="v2", qd_ly_do="qua_ngan_sach")
+        return None
+    except Exception as e:  # noqa: BLE001 — render qd hỏng không được làm hỏng job: rơi v2
+        log.warning("thay logo qd: render lỗi %s: %s ⇒ v2", type(e).__name__, e)
+        cot_qd.update(qd_trang_thai="loi", qd_quyet_dinh="v2", qd_ly_do=f"loi: {type(e).__name__}: {e}"[:300])
+        return None
+    cot_qd.update(qd_giay_render=kq["giay_render"], qd_logo_da_thay=json.dumps(
+        {k: kq[k] for k in ("logo", "muc", "khung_thay", "so_khung", "giay_can_tu_the")}, ensure_ascii=False))
+    return dau_ra
 
 
 def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path, *, nguon_video: str,
@@ -178,7 +201,7 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
         qd = None
         if che == "bat":  # nhận TRƯỚC (đọc video gốc, không đụng đầu ra) rồi quyết định
             cot_qd = quy_dao.danh_gia_bong(video, boxes)
-            qd = _quyet_dinh_bat(cot_qd, boxes, giay_video=nguon.so_khung() / (nguon.fps or 30.0), da_qua=time.time() - t0,
+            qd, best = _quyet_dinh_bat(cot_qd, boxes, giay_video=nguon.so_khung() / (nguon.fps or 30.0), da_qua=time.time() - t0,
                                  vet_cu=vet_cu, mien_tay=mien_tay)
             cot_qd.update(qd_che_do=che, qd_quyet_dinh=qd.quyet_dinh, qd_ly_do=qd.ly_do)
         cho_nguoi_bat = qd is not None and qd.quyet_dinh == "cho_nguoi"
@@ -189,9 +212,12 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
         khung = render.gom_khung_render([v.khung_render for v in vets])
         ra = None
         if kq and kq.trang_thai == "render" and khung:
-            render.render_video(video, khung, dau_ra, ffmpeg, luong=LUONG_OPENCV,
-                                khung_chan=render.gom_khung_render([v.khung_chan for v in kq.vet]))
-            ra = dau_ra
+            if qd is not None and qd.quyet_dinh == "render_qd":  # lỗi/quá ngân sách ⇒ rơi v2 (file dở đã xoá), ghi lý do
+                ra = _thu_render_qd(video, dau_ra, ffmpeg, best, cot_qd, ngan_sach=_con_lai_qd(nguon.so_khung() / (nguon.fps or 30.0), time.time() - t0))
+            if ra is None:
+                render.render_video(video, khung, dau_ra, ffmpeg, luong=LUONG_OPENCV,
+                                    khung_chan=render.gom_khung_render([v.khung_chan for v in kq.vet]))
+                ra = dau_ra
         d = Path(thu_muc_file) / str(vid)
         cap_anh: dict = {}
         try:  # ảnh trước/sau chỉ để người duyệt xem: hỏng thì ghi log, video vẫn xong (hộp duyệt rơi về ảnh soi)

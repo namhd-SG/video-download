@@ -125,6 +125,15 @@ def gom_khung_render(cac_vet: list[list[dict]]) -> dict[int, list[dict]]:
     return out
 
 
+def mo_ong_ffmpeg(ffmpeg: str, video: str, dau_ra: str, W: int, H: int, fps: float, luong: int = 2, crf: int = 18) -> subprocess.Popen:
+    """Mở ống ffmpeg: nhận khung BGR thô qua stdin, ghi H.264 `dau_ra` + tiếng gốc copy từ `video`. Dùng chung v2 và render quỹ đạo."""
+    cmd = [ffmpeg, "-nostdin", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}",
+           "-r", f"{fps}", "-i", "pipe:0", "-i", video, "-map", "0:v:0", "-map", "1:a?", "-c:v", "libx264",
+           "-crf", str(crf), "-preset", "medium", "-threads", str(luong), "-pix_fmt", "yuv420p", "-c:a", "copy",
+           "-movflags", "+faststart", dau_ra]
+    return subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+
+
 def render_video(video: str, khung_render: dict[int, list[dict]], dau_ra: str, ffmpeg: str,
                  logo: tuple[np.ndarray, np.ndarray] | None = None, luong: int = 2, crf: int = 18,
                  khung_chan: dict[int, list[dict]] | None = None) -> dict:
@@ -142,11 +151,7 @@ def render_video(video: str, khung_render: dict[int, list[dict]], dau_ra: str, f
         for i, es in nguon_che.items():
             che.setdefault(i, []).extend((e["x"], e["y"], e["w"], e["h"]) for e in es)
     r = max(1, min(CUA_SO_THOI_GIAN, int(RAM_CUA_SO / (W * H * 3) - 1) // 2))
-    cmd = [ffmpeg, "-nostdin", "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}",
-           "-r", f"{fps}", "-i", "pipe:0", "-i", video, "-map", "0:v:0", "-map", "1:a?", "-c:v", "libx264",
-           "-crf", str(crf), "-preset", "medium", "-threads", str(luong), "-pix_fmt", "yuv420p", "-c:a", "copy",
-           "-movflags", "+faststart", dau_ra]
-    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stderr=subprocess.PIPE)
+    proc = mo_ong_ffmpeg(ffmpeg, video, dau_ra, W, H, fps, luong, crf)
     win, i, nguon_that = _CuaSoKhung(cap, r), 0, []
     try:
         while True:

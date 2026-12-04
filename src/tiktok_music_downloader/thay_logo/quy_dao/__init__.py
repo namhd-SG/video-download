@@ -1,7 +1,7 @@
 """Nhánh QUỸ ĐẠO (v7) cho thay logo. `bong`: chạy bộ nhận, GHI NHẬT KÝ, KHÔNG đổi đầu ra (render vẫn là v2).
 
 Cờ `THAY_LOGO_QUY_DAO` = `tat` (mặc định) | `bong` | `bat`. `bat` = nhận trước rồi `quyet_dinh.quyet_dinh_bat` chọn render_qd|v2|cho_nguoi
-(P0: chưa có render quỹ đạo ⇒ rơi v2, riêng A4 ⇒ cho_nguoi). Giá trị lạ đều coi như `tat`.
+(P2: `render_quy_dao.render_quy_dao` cho 4 mục trong CAU_HINH; lỗi/quá ngân sách ⇒ v2, riêng A4 ⇒ cho_nguoi). Giá trị lạ đều coi như `tat`.
 `danh_gia_bong` không bao giờ ném lỗi: lỗi ⇒ `qd_trang_thai = 'loi'`, video vẫn xong như v2.
 """
 from __future__ import annotations
@@ -25,6 +25,20 @@ QUY_DAO_LOAI: frozenset[str] = frozenset()
 DUNG_SAI_TI_LE, CANH_NGAN_TOI_THIEU = 0.02, 360
 FPS_TOI_THIEU, FPS_TOI_DA = 15.0, 61.0
 LECH_BOX_PX = 80.0   # tâm box agy xa tư thế dự đoán hơn ngưỡng (toạ độ 720×1280) ⇒ "ngoài quỹ đạo"
+# Cấu hình render quỹ đạo, khoá theo MỤC (icon_A67 và icon_A67_B3 cùng logo nhưng khác npz). `loai` mo = logo cũ bán trong suốt (gỡ đảo trộn);
+# `can` = tham số `can_tu_the` (mặt nạ vuông|lõi, R px logo, canh_mep px chuẩn, dgs = ±góc, điểm tối thiểu, dịch tối đa so mô hình px chuẩn).
+# icon_A4 KHÔNG có ở đây (ĐK ĐP-40): không cấu hình ⇒ không render được dù cổng sai. ho2 (đục) ngoài phạm vi P2.
+_CAN_VUONG = dict(mat_na="vuong", R=4, canh_mep=100, dg=1.5, diem_min=0.3, dich_max=None)
+_CAN_ICON = dict(mat_na="loi", R=5, canh_mep=80, dg=2.5, diem_min=0.45, dich_max=5.0)
+CAU_HINH: dict[str, dict] = {
+    "ho1": dict(loai="mo", canh_moi=111, duc=0.7, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",), can=_CAN_VUONG),
+    "icon_A3": dict(loai="mo", canh_moi=70, duc=0.3, goc_bu=45.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",), can=_CAN_ICON),
+    "icon_A67": dict(loai="mo", canh_moi=70, duc=0.3, goc_bu=45.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",), can=_CAN_ICON),
+    # B3: logo cũ HIỆN DẦN ở ~10 khung đầu (k ước từng khung trên video dev B3, v7 `cong_B3_thu_vien.json:k_hien_dan`, fps 30; khung 0–1 chưa hiện ⇒ k=0 ⇒ không thay).
+    # Chỉ 1 video dev ⇒ nợ: soi mắt ở R3 xem các ca B3 khác có cùng nhịp hiện dần không.
+    "icon_A67_B3": dict(loai="mo", canh_moi=82, duc=0.3, goc_bu=45.0, sm=1.0, cho_phep_bat=True, can_du_logo=("logo",), can=_CAN_ICON,
+                        k_dau={0: 0.0, 1: 0.0, 2: 0.089, 3: 0.124, 4: 0.255, 5: 0.158, 6: 0.546, 7: 0.295, 8: 0.34, 9: 0.884, 10: 1.0}, k_dau_fps=30.0),
+}
 TRANG_THAI = ("khop", "khong_khop", "ngoai_pham_vi_kho", "ngoai_pham_vi_fps", "ngoai_allowlist", "loi")
 
 
@@ -105,7 +119,7 @@ def danh_gia_bong(video: str, boxes=()) -> dict:
         cot["qd_trang_thai"] = ch["trang_thai"] if r["n_mau"] >= K_SHIP else "loi"
         if b:
             cot.update(qd_z=b["z"], qd_max=b["max"], qd_z_thu2=ch["z_thu2"],
-                       qd_ket_qua=json.dumps({k: b[k] for k in ("logo", "muc", "quy_dao", "bien_the", "quay", "pha", "z", "max")}, ensure_ascii=False))
+                       qd_ket_qua=json.dumps({k: b[k] for k in ("logo", "muc", "quy_dao", "bien_the", "quay", "pha", "z", "max", "w", "g0") if k in b}, ensure_ascii=False))
             try:  # chỉ số phụ: hỏng thì None, không xoá kết quả nhận đã có
                 cot["qd_box_ngoai_qd"] = ti_le_box_ngoai(b, r["bang"][b["bien_the"]], list(boxes), rong, cao)
             except Exception as e:  # noqa: BLE001

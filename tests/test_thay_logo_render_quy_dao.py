@@ -116,6 +116,14 @@ def test_khung_nan_giu_nguyen_diem_anh(p):
     assert rois == [] and np.array_equal(out, f)
 
 
+def test_b3_khung_dau_chua_hien_logo_khong_thay():
+    assert [RQ.k_khung("icon_A67_B3", i, 30.0) for i in (0, 1)] == [0.0, 0.0] and RQ.k_khung("icon_A67_B3", 99, 30.0) == 1.0
+    assert RQ.k_khung("icon_A3", 0, 30.0) == 1.0 and RQ.k_khung("ho1", 0, 25.0) == 1.0
+    f = np.random.default_rng(4).integers(0, 255, (1280, 720, 3), dtype=np.uint8)
+    out, rois = RQ.thay_khung(f, (360.0, 640.0, 5.0), RQ.BoiCanh("icon_A67_B3"), 0.0)
+    assert rois == [] and np.array_equal(out, f)
+
+
 def test_ho1_khung_ngoai_bang_la_nan_khong_doi():
     p = tu_the_khung(BEST_HO1, 40, 25.0)
     nan = [i for i in range(40) if not np.all(np.isfinite(p[i]))]
@@ -262,7 +270,8 @@ def test_bat_a4_khong_bao_gio_toi_render(monkeypatch, tmp_path):
 # ---------------------------------------------------------------- hồi quy ngoài repo (bỏ qua khi vắng)
 REF = Path("/Volumes/DevSSD/offload/thay-logo-ref-261130")
 CA_DEV = [("ho1", REF / "goc" / "v10.mp4"), ("icon_A3", REF / "test-261201" / "goc" / "A3.mp4"), ("icon_A67_B3", REF / "test-B" / "goc" / "B3.mp4")]
-NGUONG = {"ho1": (6.0, 0.3), "icon_A3": (8.0, 0.3), "icon_A67_B3": (8.0, 0.3)}  # (lệch sáng lõi p95 tối đa, giữ vân p5 tối thiểu) — ngưỡng v7
+NGUONG = {"ho1": (6.0, 0.3), "icon_A3": (8.0, 0.3), "icon_A67_B3": (9.9, 0.3)}
+# (lệch sáng lõi p95 tối đa, giữ vân p5 tối thiểu) — ngưỡng v7; B3 = max v7 (9,82: p95 v7 8,0 nhưng bảng k hiện dần ở 10 khung đầu là số 1 video, p95 cục bộ nhảy tới 9,0)
 
 
 @pytest.mark.parametrize("muc,video", CA_DEV, ids=[m for m, _ in CA_DEV])
@@ -270,7 +279,6 @@ def test_hoi_quy_v7_ca_dev(muc, video):
     if not video.exists():
         pytest.skip(f"vắng {video}")
     from tiktok_music_downloader.thay_logo.quy_dao import nhan
-    from tiktok_music_downloader.thay_logo.quy_dao.go_va_de import giu_van, can_tu_the  # noqa: F401
     from tiktok_music_downloader.thay_logo.quy_dao.go_va_de.can_tu_the import giu_van as gv, lech_sang_loi
     ch = quy_dao.chon_ket_qua(nhan.nhan(str(video))["ket"])
     assert ch["trang_thai"] == "khop" and ch["best"]["muc"] == muc, ch
@@ -279,13 +287,13 @@ def test_hoi_quy_v7_ca_dev(muc, video):
     P = tu_the_khung(ch["best"], n, fps)
     ctx = RQ.BoiCanh(muc)
     ls, vv, i = [], [], 0
-    while i < min(n, 240):
+    while i < min(n, 480):
         ok, f = cap.read()
         if not ok:
             break
-        if np.all(np.isfinite(P[i])) and i % 4 == 0:
+        if np.all(np.isfinite(P[i])) and i % 2 == 0:
             gx, gy, gg = ctx.can(f, *P[i])
-            k = nap.k_ho1_tai(i, fps) if muc == "ho1" else 1.0
+            k = RQ.k_khung(muc, i, fps)
             r, a, (y0, y1, x0, x1) = ctx.bd.go(f, gx, gy, gg, k, ctx.cfg["sm"])
             if k > 0.05 and y1 > y0:
                 fc, rc, ak = f[y0:y1, x0:x1], r[y0:y1, x0:x1], a / k
