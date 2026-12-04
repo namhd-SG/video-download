@@ -5,7 +5,7 @@ Không đụng `dau_ra`, không đổi `qd_trang_thai`.
 `anh_thu` KHÔNG BAO GIỜ ném: lỗi ⇒ cột `qd_anh_thu_ly_do`, không để file dở (mỗi cặp trước/sau lưu đủ hoặc xoá cả cặp).
 Cột trả về (khớp `nhat_ky`): `qd_anh_thu_duong_dan` (JSON [[truoc, sau], …] hoặc None), `qd_anh_thu_ms_khung` (ms/khung TRUNG BÌNH của `thay_khung`),
 `qd_anh_thu_uoc_giay_render` (= ms_khung × số khung của video / 1000 — chỉ là ƯỚC phần thay logo; CHƯA gồm giải mã/mã hoá ffmpeg, vì không chạy ffmpeg),
-`qd_anh_thu_ly_do` (None = trọn vẹn | 'ngoai_cau_hinh' | 'khong_mo_video' | 'video_ngan' | 'khong_khung_hop_le' | 'doc_khung' | 'imwrite' | 'qua_ngan_sach' | 'loi: …').
+`qd_anh_thu_ly_do` (None = trọn vẹn | 'ngoai_cau_hinh' | 'khong_mo_video' | 'video_ngan' | 'khong_khung_hop_le' | 'doc_khung' | 'imwrite' | 'khong_roi' | 'qua_ngan_sach' | 'loi: …').
 """
 from __future__ import annotations
 
@@ -92,14 +92,25 @@ def _luu_cap(truoc: Path, sau: Path, a: np.ndarray, b: np.ndarray) -> bool:
     return ok
 
 
+def _xoa_anh_cu(thu_muc: Path) -> None:
+    """Chạy lại cùng video: không để cặp lượt trước (có thể nhiều hơn lượt này). Không tạo thư mục; không bao giờ ném."""
+    try:
+        for cu in thu_muc.glob("anh_thu_*.jpg"):
+            cu.unlink(missing_ok=True)
+    except OSError:
+        log.warning("thay logo ảnh thử: không dọn được ảnh cũ ở %s", thu_muc, exc_info=True)
+
+
 def anh_thu(video: str, best: dict | None, thu_muc, *, tran_giay: float = 20.0) -> dict:
     """Xem docstring module. `best` = kết quả nhận (`qd_ket_qua` đã parse). `tran_giay` = trần đồng hồ tường cho cả đọc + thay; quá ⇒ giữ các cặp đủ."""
     muc = (best or {}).get("muc")
+    thu_muc = Path(thu_muc)
+    _xoa_anh_cu(thu_muc)  # trước mọi lối thoát sớm
     if muc not in CAU_HINH:  # A4 (và mục lạ) KHÔNG BAO GIỜ tới đây: không cấu hình ⇒ không render thử
         return _cot(ly_do="ngoai_cau_hinh")
     t0 = time.monotonic()
     het_gio = lambda: time.monotonic() - t0 > tran_giay  # noqa: E731
-    thu_muc, cap_ok, ms, ly_do, n = Path(thu_muc), [], [], None, 0
+    cap_ok, ms, ly_do, n = [], [], None, 0
     cap = None
     try:
         cap = cv2.VideoCapture(video)
@@ -115,8 +126,6 @@ def anh_thu(video: str, best: dict | None, thu_muc, *, tran_giay: float = 20.0) 
         ctx = BoiCanh(muc)
         khung = _doc_khung(cap, chon, het_gio)
         thu_muc.mkdir(parents=True, exist_ok=True)
-        for cu in thu_muc.glob("anh_thu_*.jpg"):  # chạy lại cùng video: không để cặp lượt trước (có thể nhiều hơn lượt này)
-            cu.unlink(missing_ok=True)
         for j, i in enumerate(chon):
             if het_gio():
                 raise _QuaNganSach()
@@ -134,6 +143,8 @@ def anh_thu(video: str, best: dict | None, thu_muc, *, tran_giay: float = 20.0) 
                 cap_ok.append([str(truoc), str(sau)])
             else:
                 ly_do = "imwrite"
+        if not cap_ok and ly_do is None:  # mọi khung chọn đều không đụng ROI nào
+            ly_do = "khong_roi"
     except _QuaNganSach:
         ly_do = "qua_ngan_sach"
     except _LoiDoc:

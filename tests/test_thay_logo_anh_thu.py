@@ -102,6 +102,22 @@ def test_khong_khung_hop_le_0_file(tmp_path, monkeypatch):  # #6
     assert not list((tmp_path / "at").glob("*")) if (tmp_path / "at").exists() else True
 
 
+def test_roi_rong_moi_khung_co_ly_do_khong_roi(tmp_path, monkeypatch):  # rà soát #1
+    _ghi_clip(tmp_path / "g.mp4", n=60)
+    monkeypatch.setattr(AT, "thay_khung", lambda f, p, ctx, k=1.0: (f, []))
+    kq = AT.anh_thu(str(tmp_path / "g.mp4"), BEST_HO1, tmp_path / "at")
+    assert kq["qd_anh_thu_ly_do"] == "khong_roi" and kq["qd_anh_thu_duong_dan"] is None
+
+
+def test_chon_khung_loai_k_bang_0_du_gan_muc_tieu_nhat(monkeypatch):  # rà soát #2
+    n, poses = 60, np.tile((360.0, 640.0, 5.0), (60, 1))
+    for muc_tieu in (0.25, 0.5, 0.75):
+        loai = round(muc_tieu * n)  # khung sát đúng mục tiêu nhưng k == 0
+        monkeypatch.setattr(AT, "k_khung", lambda m, i, f, loai=loai: 0.0 if i == loai else 1.0)
+        chon = AT.chon_khung("icon_A3", poses, n, 30.0)
+        assert loai not in chon and len(chon) == 3
+
+
 # ---------------------------------------------------------------- #2 cổng A4 / ngoài cấu hình
 @pytest.mark.parametrize("best", [{**BEST_HO1, "logo": "icon_A4", "muc": "icon_A4", "bien_the": "elip_a4"}, {**BEST_HO1, "muc": "la_hoac"}, {}, None])
 def test_ngoai_cau_hinh_khong_render_khong_file(tmp_path, monkeypatch, best):  # #2
@@ -192,6 +208,52 @@ def test_qua_tran_giay_xoa_cap_do_job_khong_tre(tmp_path, monkeypatch):  # #11
     assert time.monotonic() - t < 1.5
     assert kq["qd_anh_thu_ly_do"] == "qua_ngan_sach" and len(json.loads(kq["qd_anh_thu_duong_dan"])) < 3
     assert _khong_file_la(tmp_path / "at", kq)
+
+
+def test_ngan_sach_cung_dung_o_pha_doc_khung(tmp_path, monkeypatch):  # rà soát #3
+    _ghi_clip(tmp_path / "g.mp4", n=60)
+    goc, grabs = cv2.VideoCapture, []
+
+    class CapDem:
+        def __init__(s, *a): s.c = goc(*a)
+        def grab(s): grabs.append(1); return s.c.grab()
+        def __getattr__(s, t): return getattr(s.c, t)
+    monkeypatch.setattr(AT.cv2, "VideoCapture", CapDem)
+    monkeypatch.setattr(AT, "thay_khung", lambda *a, **k: pytest.fail("hết giờ từ pha đọc: không được thay"))
+    kq = AT.anh_thu(str(tmp_path / "g.mp4"), BEST_HO1, tmp_path / "at", tran_giay=-1.0)
+    assert kq["qd_anh_thu_ly_do"] == "qua_ngan_sach" and kq["qd_anh_thu_duong_dan"] is None
+    assert not grabs  # dừng ngay ở khung 0, không đọc tới khung đích
+    assert not list((tmp_path / "at").glob("*")) if (tmp_path / "at").exists() else True
+
+
+def test_dem_roi_nhan_theo_be_rong_1080(tmp_path, monkeypatch):  # rà soát #4
+    rng = np.random.default_rng(5)
+    w = cv2.VideoWriter(str(tmp_path / "g.mp4"), cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (1080, 1920))
+    for _ in range(20):
+        w.write(rng.integers(40, 200, (1920, 1080, 3), dtype=np.uint8))
+    w.release()
+    monkeypatch.setattr(AT, "thay_khung", lambda f, p, ctx, k=1.0: (f.copy(), [(900, 1000, 400, 500)]))
+    kq = AT.anh_thu(str(tmp_path / "g.mp4"), BEST_HO1, tmp_path / "at")
+    d = round(AT.DEM_ROI_PX * 1080 / 720)  # 36, không phải 24
+    assert d == 36
+    for truoc, _ in json.loads(kq["qd_anh_thu_duong_dan"]):
+        assert cv2.imread(truoc).shape[:2] == (100 + 2 * d, 100 + 2 * d)
+
+
+@pytest.mark.parametrize("cach", ["ngoai_cau_hinh", "video_ngan", "khong_khung_hop_le"])
+def test_thoat_som_van_xoa_anh_cu(tmp_path, monkeypatch, cach):  # rà soát #6
+    n = 4 if cach == "video_ngan" else 40
+    _ghi_clip(tmp_path / "g.mp4", n=n)
+    if cach == "khong_khung_hop_le":
+        monkeypatch.setattr(AT, "tu_the_khung", lambda *a, **k: np.full((n, 3), np.nan))
+    (tmp_path / "at").mkdir()
+    cu = tmp_path / "at" / "anh_thu_0_truoc.jpg"
+    cu.write_bytes(b"cu")
+    khac = tmp_path / "at" / "khac.txt"
+    khac.write_text("giu")
+    best = {**BEST_HO1, "muc": "la_hoac"} if cach == "ngoai_cau_hinh" else BEST_HO1
+    kq = AT.anh_thu(str(tmp_path / "g.mp4"), best, tmp_path / "at")
+    assert kq["qd_anh_thu_ly_do"] == cach and not cu.exists() and khac.exists()
 
 
 # ---------------------------------------------------------------- #15 chạy lại
@@ -287,4 +349,5 @@ def test_don_dep_xoa_anh_thu_va_cot_null(monkeypatch, tmp_path):  # #16
     assert files and all(p.exists() for p in files)
     nhat_ky.don_dep(conn, tmp_path / "f_bong", bay_gio=time.time() + 400 * 86400)
     assert not any(p.exists() for p in files)
-    assert conn.execute("SELECT qd_anh_thu_duong_dan FROM tl_video WHERE id=?", (kq["video_log_id"],)).fetchone()[0] is None
+    row = conn.execute(f"SELECT {', '.join(COT)} FROM tl_video WHERE id=?", (kq["video_log_id"],)).fetchone()
+    assert all(row[c] is None for c in COT)  # đủ 4 cột, kể cả ms/ước/lý do

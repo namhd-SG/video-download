@@ -225,6 +225,6 @@ def don_dep(conn, thu_muc_goc: Path, bay_gio: float | None = None, tran_byte: in
             con_lai -= tong[r["id"]]
     for vid in xoa:
         shutil.rmtree(Path(thu_muc_goc) / str(vid), ignore_errors=True)
-        conn.execute("UPDATE tl_video SET duong_dan_track=NULL, duong_dan_sheet=NULL, duong_dan_truoc=NULL, duong_dan_sau=NULL, qd_anh_thu_duong_dan=NULL WHERE id=?", (vid,))
+        conn.execute("UPDATE tl_video SET duong_dan_track=NULL, duong_dan_sheet=NULL, duong_dan_truoc=NULL, duong_dan_sau=NULL, qd_anh_thu_duong_dan=NULL, qd_anh_thu_ms_khung=NULL, qd_anh_thu_uoc_giay_render=NULL, qd_anh_thu_ly_do=NULL WHERE id=?", (vid,))
     conn.commit()
     return {"xoa": len(xoa), "byte_con_lai": con_lai}
