@@ -38,13 +38,8 @@
     const canGui = batch && batch.jobId === jobId && batch.loiIds.size ? ds.filter((v) => batch.loiIds.has(v.id)) : ds;
     if (!canGui.length) return;
     dangGui = true; ST.baoLoiLo("");
-    batch = {
-      jobId,
-      tong: batch && batch.jobId === jobId ? batch.tong : ds.length,
-      xong: batch && batch.jobId === jobId ? batch.xong : 0,
-      loiIds: new Set(),
-      dangChay: true,
-    };
+    const tiep = batch && batch.jobId === jobId;  // thử lại phần lỗi của cùng bộ ⇒ giữ tổng/đếm xong cũ
+    batch = { jobId, tong: tiep ? batch.tong : ds.length, xong: tiep ? batch.xong : 0, loiIds: new Set(), dangChay: true };
     veDuyet();
     try {
       for (const v of canGui) {
