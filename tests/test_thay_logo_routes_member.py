@@ -1188,3 +1188,36 @@ def test_khoi_tao_them_cot_vao_db_cu_giu_du_lieu(tmp_path):
     assert {"bo_qua_luc", "bo_qua_boi"} <= cot
     assert conn.execute("SELECT trang_thai, cap_nhat_luc, bo_qua_luc FROM tl_job_video").fetchall() == [("cho_nguoi", 5.0, None)]
     conn.close()
+
+
+# ---------------------------------------------------------------- vá 3: Hỏng ⇒ Chờ người (hong_lam_lai)
+def test_hong_co_tat_thi_y_nhu_cu_nhung_dem_mot_nguon(ctx, monkeypatch):
+    monkeypatch.delenv("THAY_LOGO_HONG_LAM_LAI", raising=False)
+    c, db = ctx
+    vid, _ = _xong(db)
+    assert c.post(f"/api/thay-logo/videos/{vid}/danh-gia", headers=_h("a@x"), json={"ket_qua": "hong", "loai_loi": "sot_watermark"}).status_code == 204
+    conn = nhat_ky.mo(db)
+    assert conn.execute("SELECT trang_thai, hong_lan FROM tl_job_video WHERE id=?", (vid,)).fetchone()[:] == ("xong", 1)
+    assert conn.execute("SELECT count(*) FROM tl_danh_gia WHERE job_video_id=? AND ket_qua='hong'", (vid,)).fetchone()[0] == 1
+
+
+def test_hong_co_bat_chua_ap_ve_cho_nguoi_va_gui_lai_409(ctx, monkeypatch):
+    monkeypatch.setenv("THAY_LOGO_HONG_LAM_LAI", "bat")
+    c, db = ctx
+    vid, _ = _xong(db)
+    r = c.post(f"/api/thay-logo/videos/{vid}/danh-gia", headers=_h("a@x"), json={"ket_qua": "hong", "loai_loi": "sot_watermark"})
+    assert r.status_code == 200 and r.json()["hong"] == {"hong_lan": 1, "nhanh": "khoanh_lo", "hong_hoan_tac": "khong_can", "trang_thai": "cho_nguoi"}
+    assert c.post(f"/api/thay-logo/videos/{vid}/danh-gia", headers=_h("a@x"), json={"ket_qua": "hong", "loai_loi": "sot_watermark"}).status_code == 409
+    conn = nhat_ky.mo(db)
+    assert conn.execute("SELECT hong_lan FROM tl_job_video WHERE id=?", (vid,)).fetchone()[0] == 1
+
+
+@pytest.mark.parametrize("ht", ["cho", "truot"])
+def test_ban_loi_con_trong_bo_thi_khong_cham_dat_duoc(ctx, monkeypatch, ht):
+    monkeypatch.setenv("THAY_LOGO_HONG_LAM_LAI", "bat")
+    c, db = ctx
+    vid, _ = _xong(db)
+    conn = nhat_ky.mo(db)
+    conn.execute("UPDATE tl_job_video SET hong_hoan_tac=? WHERE id=?", (ht, vid))
+    conn.commit()
+    assert c.post(f"/api/thay-logo/videos/{vid}/danh-gia", headers=_h("a@x"), json={"ket_qua": "dat"}).status_code == 409

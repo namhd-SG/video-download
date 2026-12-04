@@ -22,9 +22,10 @@ from typing import Callable
 
 from fastapi import Body, Depends, FastAPI, Header, HTTPException, Query, Response
 from fastapi import Path as PathParam
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from tiktok_music_downloader.thay_logo import (ap_vao_bo, hang_doi, lam_lai, link_da_kiem, nguon_drive, nhat_ky, nhip_relay,
+from tiktok_music_downloader.thay_logo import (ap_vao_bo, hang_doi, hong_lam_lai, lam_lai, link_da_kiem, nguon_drive, nhat_ky, nhip_relay,
                                                tai_len_phien, tu_ap_vao_bo)
 from tiktok_music_downloader.thay_logo.drive_tl import DriveTLThat
 from tiktok_music_downloader.thay_logo.hop_thu import HopThu, LoiHopThu
@@ -553,19 +554,47 @@ def dang_ky_route_member(app: FastAPI, lay_log_db: Callable[[], object], require
         return {"videos": out, "con_nua": con_nua, "truoc_tiep": truoc_tiep, "thu_vien_loi": thu_vien_loi}
 
     @app.post("/api/thay-logo/videos/{vid}/danh-gia", status_code=204, response_model=None)
-    def danh_gia(vid: int, body: DanhGia, email: str = Depends(require_user)) -> None:
+    def danh_gia(vid: int, body: DanhGia, email: str = Depends(require_user)):
+        """Cờ `THAY_LOGO_HONG_LAM_LAI` tắt ⇒ 204 như cũ. Bật + Hỏng ⇒ 200 {hong} (hong_lam_lai.nhan_hong: hoàn tác riêng video nếu đã áp
+        rồi Chờ người / giữ gốc). Bản Hỏng còn chờ hoàn tác/trượt ⇒ mọi lượt chấm 409 (không Đạt chen vào khi bản lỗi còn trong bộ)."""
         conn = _mo()
+        kq = None
         try:
             r = _video_cua(conn, vid, email)
             if r["trang_thai"] != "xong":
                 raise HTTPException(409, "chỉ đánh giá video đã thay xong")
-            log_id = conn.execute("SELECT video_log_id FROM tl_job_video WHERE id=?", (vid,)).fetchone()[0]
-            try:
-                nhat_ky.ghi_danh_gia(conn, log_id, email, body.ket_qua, body.loai_loi, body.ghi_chu)
-            except ValueError as e:
-                raise HTTPException(400, str(e)) from None
+            row = conn.execute("SELECT video_log_id, hong_hoan_tac FROM tl_job_video WHERE id=?", (vid,)).fetchone()
+            if row["hong_hoan_tac"] in hong_lam_lai.BAN_LOI_CON_TRONG_BO:
+                raise HTTPException(409, "Video đã ghi Hỏng, đang rút bản lỗi khỏi bộ — đợi xong.")
+            if body.ket_qua == "hong" and hong_lam_lai.dang_bat():
+                try:
+                    kq = hong_lam_lai.nhan_hong(conn, vid, row["video_log_id"], email, body.loai_loi, body.ghi_chu)
+                except hong_lam_lai.LoiHong as e:
+                    raise HTTPException(e.ma, str(e)) from None
+                except ap_vao_bo.LoiAp as e:
+                    raise HTTPException(e.ma, str(e)) from None
+            else:
+                try:
+                    nhat_ky.ghi_danh_gia(conn, row["video_log_id"], email, body.ket_qua, body.loai_loi, body.ghi_chu, job_video_id=vid)
+                except ValueError as e:
+                    raise HTTPException(400, str(e)) from None
         finally:
             conn.close()
+        if kq is None:
+            return Response(status_code=204)
+        if kq.pop("can_chay_ap"):
+            try:
+                _khoi_chay(_worker_ap(), r["job_id"])
+            except HTTPException:  # không khởi được thread: chiều ý định đã ghi (Hoàn tác/khởi động lại chạy tiếp) ⇒ trượt, nhìn thấy được
+                conn = _mo()
+                try:
+                    ap_vao_bo.nha_khoa(conn, r["job_id"])
+                    conn.execute("UPDATE tl_job_video SET hong_hoan_tac='truot' WHERE id=? AND hong_hoan_tac='cho'", (vid,))
+                    conn.commit()
+                finally:
+                    conn.close()
+                kq["hong_hoan_tac"] = "truot"
+        return JSONResponse({"hong": kq})
 
     # "Bỏ qua video này (giữ bản gốc)": đóng ca máy không chắc. Không đụng Drive, không chép bản gốc đi đâu — bản gốc vẫn ở chỗ cũ.
     @app.post("/api/thay-logo/videos/{vid}/bo-qua", status_code=204, response_model=None)

@@ -103,7 +103,7 @@ def _dat(conn, rid: int, **cot) -> None:
 # ============================================================================ tầng DB (route gọi, KHÔNG gọi Drive)
 def cac_video(conn, job_id: int) -> list[dict]:
     rows = conn.execute(
-        "SELECT v.id, v.nguon, v.trang_thai, v.drive_file_id_ra, (SELECT ket_qua FROM tl_danh_gia d WHERE d.video_id = v.video_log_id "
+        "SELECT v.id, v.nguon, v.trang_thai, v.drive_file_id_ra, v.hong_hoan_tac, (SELECT ket_qua FROM tl_danh_gia d WHERE d.video_id = v.video_log_id "
         "ORDER BY luc DESC LIMIT 1) AS dg FROM tl_job_video v WHERE v.job_id = ? ORDER BY v.id", (job_id,)).fetchall()
     out = []
     for r in rows:
@@ -112,7 +112,7 @@ def cac_video(conn, job_id: int) -> list[dict]:
         except ValueError:
             n = {}
         out.append({"id": r["id"], "nguon": n if isinstance(n, dict) else {}, "trang_thai": r["trang_thai"],
-                    "file_ra": r["drive_file_id_ra"], "dg": r["dg"]})
+                    "file_ra": r["drive_file_id_ra"], "dg": r["dg"], "hong_hoan_tac": r["hong_hoan_tac"]})
     return out
 
 
@@ -144,6 +144,9 @@ def phan_loai(conn, job_id: int, email: str, chu_cua: Callable[[list[str]], dict
         n = v["nguon"]
         if n.get("kieu") != "vao_bo":
             bo(v, "không phải video Đã vào bộ")
+            continue
+        if v["hong_hoan_tac"] in ("cho", "truot"):  # vá 3: bản lỗi còn (hoặc có thể còn) trong bộ ⇒ không áp dù có Đạt chen vào
+            bo(v, "đang hoàn tác bản Hỏng")
             continue
         if v["trang_thai"] != "xong" or v["dg"] != "dat" or not v["file_ra"]:
             bo(v, "chưa Đạt")
@@ -541,6 +544,14 @@ def _chay_hang(conn, drive: DriveTL, tm: _ThuMuc, rid: int) -> None:
 
 
 def _chay_cac_hang(conn, drive: DriveTL, rids: list[int], cha_goc=None) -> None:
+    try:
+        _chay_cac_hang_drive(conn, drive, rids, cha_goc)
+    finally:  # vá 3: video Hỏng chờ hoàn tác ⇒ chốt theo trạng thái hàng SAU lượt chạy (xong ⇒ Chờ người; chưa ⇒ trượt). Không ném.
+        from .hong_lam_lai import chot_sau_chay
+        chot_sau_chay(conn, rids)
+
+
+def _chay_cac_hang_drive(conn, drive: DriveTL, rids: list[int], cha_goc=None) -> None:
     tm = _ThuMuc(drive, cha_goc)
     for i, rid in enumerate(rids):
         try:

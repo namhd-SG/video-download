@@ -34,7 +34,9 @@ _COT_THEM_SAU = (("ten_bo", "TEXT"), ("thu_muc_ra_id", "TEXT"), ("dich_khac", "T
 # `lam_lai_*`: lượt "máy làm lại với chỗ đã khoanh" (plan khoanh-chay-lai §3.3) — chỉ đọc khi cờ `THAY_LOGO_KHOANH_CHAY_LAI` bật.
 _COT_THEM_SAU_VIDEO = (("bo_qua_luc", "REAL"), ("bo_qua_boi", "TEXT"),
                        ("lam_lai_luc", "REAL"), ("lam_lai_dang_luc", "REAL"), ("lam_lai_xong_luc", "REAL"), ("lam_lai_ly_do", "TEXT"),
-                       ("lam_lai_so_lan_thu", "INTEGER NOT NULL DEFAULT 0"))
+                       ("lam_lai_so_lan_thu", "INTEGER NOT NULL DEFAULT 0"),
+                       # vá 3 Hỏng ⇒ làm lại (hong_lam_lai.py): số lần Hỏng, trạng thái hoàn tác bản lỗi trong bộ, nhánh, lý do
+                       ("hong_lan", "INTEGER NOT NULL DEFAULT 0"), ("hong_hoan_tac", "TEXT"), ("hong_nhanh", "TEXT"), ("hong_ly_do", "TEXT"))
 DICH_KHAC = ("drive", "tao_bo")  # nơi nhận của lượt KHÔNG phải "Đã vào bộ": thư mục Drive máy cấp | tạo bộ tự tìm (1 cú bấm hand-off)
 
 

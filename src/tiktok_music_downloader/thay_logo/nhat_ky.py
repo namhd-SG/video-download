@@ -71,10 +71,12 @@ _COT_VIDEO_THEM_SAU = (("duong_dan_truoc", "TEXT"), ("duong_dan_sau", "TEXT"), (
                        ("ch_giay", "REAL"))
 # `logo_so`: số logo người chọn khi khoanh (nút "Logo khác" ⇒ +1) — pha làm lại gom box theo số này (plan khoanh-chay-lai §2).
 _COT_CA_THEM_SAU = (("logo_so", "INTEGER NOT NULL DEFAULT 0"),)
+# `job_video_id` của lượt chấm (vá 3): đếm Hỏng theo VIDEO của lượt, không theo kết quả máy (video_log_id đổi sau mỗi lần làm lại).
+_COT_DANH_GIA_THEM_SAU = (("job_video_id", "INTEGER"),)
 
 
 def _them_cot_con_thieu(conn) -> None:
-    for bang, cac_cot in (("tl_video", _COT_VIDEO_THEM_SAU), ("tl_ca_khoanh", _COT_CA_THEM_SAU)):
+    for bang, cac_cot in (("tl_video", _COT_VIDEO_THEM_SAU), ("tl_ca_khoanh", _COT_CA_THEM_SAU), ("tl_danh_gia", _COT_DANH_GIA_THEM_SAU)):
         co = {r[1] for r in conn.execute(f"PRAGMA table_info({bang})")}
         for cot, kieu in cac_cot:
             if cot not in co:
@@ -173,14 +175,18 @@ def ghi_vet(conn, video_id: int, vet_so: int, v) -> None:
     conn.commit()
 
 
-def ghi_danh_gia(conn, video_id: int, member: str, ket_qua: str, loai_loi: str | None = None, ghi_chu: str = "") -> None:
-    """Nhiều lượt đánh giá/video được phép (giữ lịch sử). `hong` bắt buộc có loại lỗi — không có thì không tune được."""
+def ghi_danh_gia(conn, video_id: int, member: str, ket_qua: str, loai_loi: str | None = None, ghi_chu: str = "",
+                 job_video_id: int | None = None) -> None:
+    """Nhiều lượt đánh giá/video được phép (giữ lịch sử). `hong` bắt buộc có loại lỗi — không có thì không tune được.
+    `job_video_id` (route): Hỏng ⇒ `tl_job_video.hong_lan += 1` CÙNG commit (một nguồn đếm, vá 3; luồng đầy đủ ở hong_lam_lai)."""
     if ket_qua not in ("dat", "hong"):
         raise ValueError("ket_qua phải là 'dat' hoặc 'hong'")
     if ket_qua == "hong" and loai_loi not in LOAI_LOI:
         raise ValueError(f"đánh giá 'hong' cần loai_loi trong {LOAI_LOI}")
-    conn.execute("INSERT INTO tl_danh_gia (video_id, member, ket_qua, loai_loi, ghi_chu, luc) VALUES (?,?,?,?,?,?)",
-                 (video_id, member, ket_qua, loai_loi if ket_qua == "hong" else None, ghi_chu[:2000], time.time()))
+    conn.execute("INSERT INTO tl_danh_gia (video_id, member, ket_qua, loai_loi, ghi_chu, luc, job_video_id) VALUES (?,?,?,?,?,?,?)",
+                 (video_id, member, ket_qua, loai_loi if ket_qua == "hong" else None, ghi_chu[:2000], time.time(), job_video_id))
+    if ket_qua == "hong" and job_video_id is not None:
+        conn.execute("UPDATE tl_job_video SET hong_lan = hong_lan + 1 WHERE id=?", (job_video_id,))
     conn.commit()
 
 

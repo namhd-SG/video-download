@@ -46,6 +46,7 @@ WHERE j.tao_luc >= (SELECT gia_tri FROM tl_tu_ap_moc WHERE khoa = 'bat_dau')
 GROUP BY j.id
 HAVING sum(instr(v.nguon, '"kieu": "vao_bo"') > 0) > 0
    AND sum(v.trang_thai IN ('cho', 'cho_agy', 'dang_chay')) = 0
+   AND sum(coalesce(v.hong_hoan_tac, '') IN ('cho', 'truot')) = 0
    AND sum(v.trang_thai = 'xong' AND (SELECT ket_qua FROM tl_danh_gia d WHERE d.video_id = v.video_log_id ORDER BY luc DESC LIMIT 1) IS NULL) = 0
    AND sum(v.trang_thai = 'xong' AND (SELECT ket_qua FROM tl_danh_gia d WHERE d.video_id = v.video_log_id ORDER BY luc DESC LIMIT 1) = 'dat') > 0{chan_lam_lai}
 """
