@@ -245,6 +245,24 @@ if [ "$dang_tai" != "0" ]; then
   exit "$RC_DANG_TAI"
 fi
 
+# Thay logo chạy ở bảng RIÊNG (web/data/thay_logo_log.db, tl_job_video), không có dòng trong jobs.db ⇒ cổng trên mù với nó.
+# Khởi động lại giữa lúc con pha nặng đang chạy là giết con: video bị quét khởi động chạy lại từ đầu, tốn 1 lần thử (prod
+# 04/12 12:12:52 — id 69 chết vì kickstart tay). Chặn: `dang_chay` (con pha nặng sống) + lượt làm lại đang dở
+# (`lam_lai_dang_luc` có, chưa xong). KHÔNG chặn `cho`/`cho_agy`/`cho_nguoi` (không có con nào chạy; qua khởi động lại nguyên vẹn).
+# Chưa có tệp db (máy chưa từng chạy thay logo) ⇒ 0. Truy vấn trượt ⇒ PHÉP ĐO HỎNG như cổng trên.
+tl_dang="$(ssh "$HOST" "f=~/$REMOTE_REPO/web/data/thay_logo_log.db; if [ ! -e \"\$f\" ]; then echo 0; else sqlite3 \"\$f\" \"SELECT COUNT(*) FROM tl_job_video WHERE trang_thai = 'dang_chay' OR (lam_lai_dang_luc IS NOT NULL AND lam_lai_xong_luc IS NULL)\"; fi")" || tl_dang=""
+case "$tl_dang" in
+  ''|*[!0-9]*)
+    echo "DỪNG: không đọc được số video thay logo đang xử lý (nhận: '$tl_dang') — PHÉP ĐO HỎNG." >&2
+    exit "$RC_DO_HONG" ;;
+esac
+echo "   video thay logo đang xử lý: $tl_dang"
+if [ "$tl_dang" != "0" ]; then
+  echo "DỪNG: $tl_dang video thay logo đang xử lý — khởi động lại sẽ giết tiến trình và bắt chạy lại từ đầu." >&2
+  echo "      Chưa đụng gì tới máy đích. Đợi xử lý xong rồi chạy lại script này." >&2
+  exit "$RC_DANG_TAI"
+fi
+
 # Job "Cần xác minh" sống qua lần khởi động lại CHỈ khi cờ giải BẬT: cờ TẮT thì lượt khởi động kết thúc chúng thành
 # `interrupted` (tinh_nang_giai_tat). Cờ đọc từ ~/.config/videodl/env (run-service.sh nạp file đó) — chỉ ĐẾM dòng bật,
 # không in nội dung (file có secret).

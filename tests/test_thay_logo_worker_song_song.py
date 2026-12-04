@@ -20,6 +20,8 @@ def _sach_env(monkeypatch):
     monkeypatch.delenv(ss.ENV_RANH, raising=False)
     monkeypatch.delenv(ss.ENV_BAN, raising=False)
     monkeypatch.delenv("THAY_LOGO_KHOANH_CHAY_LAI", raising=False)
+    for k in ss.ENV_LUONG:
+        monkeypatch.delenv(k, raising=False)
 
 
 # ---------------------------------------------------------------- (a) tính số khe
@@ -84,6 +86,39 @@ def test_1_1_khong_do_may(monkeypatch):
     assert ss.tinh_so_khe(_gia()) == (1, "co_dinh")
 
 
+@pytest.mark.parametrize("free,load1,chu", [(59, 0.1, "RAM free 59% < 60%"), (None, 0.1, "không đo được RAM"),
+                                             (70, 6.0, "load1 6.00 ≥ 5")])
+def test_log_khe_ban_noi_ro_vi_sao(bon_hai, monkeypatch, caplog, free, load1, chu):
+    """Tụt khe ⇒ log nói RAM hay load (kèm số). ĐỘT BIẾN: bỏ chi tiết khỏi log ⇒ ĐỎ; (số, lý do) trả về KHÔNG đổi."""
+    _may(monkeypatch, free=free, load1=load1)
+    w = _gia()
+    with caplog.at_level("INFO", logger="videodl.thay_logo"):
+        so, ly_do = ss.tinh_so_khe(w)
+        ss.ghi_log_khe(w, so, ly_do)
+    assert (so, ly_do) == (2, "ban")
+    assert any(f"(ban: {chu})" in r.getMessage() for r in caplog.records), [r.getMessage() for r in caplog.records]
+
+
+def test_log_khe_ranh_khong_kem_chi_tiet(bon_hai, monkeypatch, caplog):
+    _may(monkeypatch, free=70, load1=1.0)
+    w = _gia()
+    with caplog.at_level("INFO", logger="videodl.thay_logo"):
+        ss.ghi_log_khe(w, *ss.tinh_so_khe(w))
+    assert any(r.getMessage().endswith("= 4 (ranh)") for r in caplog.records)
+
+
+def test_env_con_1_1_ke_thua_nguyen():
+    assert ss.env_con() is None  # một con một mình: không ghim, dùng hết nhân như cũ
+
+
+def test_env_con_nhieu_khe_ghim_2_nhung_ton_trong_env_may_chu(bon_hai, monkeypatch):
+    """ĐỘT BIẾN: ghi đè thay setdefault ⇒ OMP=6 của máy chủ bị mất ⇒ ĐỎ; bỏ một biến khỏi ENV_LUONG ⇒ ĐỎ."""
+    monkeypatch.setenv("OMP_NUM_THREADS", "6")
+    e = ss.env_con()
+    assert (e["OMP_NUM_THREADS"], e["OPENBLAS_NUM_THREADS"], e["VECLIB_MAXIMUM_THREADS"]) == ("6", "2", "2")
+    assert e["PATH"] == os.environ["PATH"]  # vẫn kế thừa env còn lại
+
+
 def test_log_khe_chi_khi_doi(caplog):
     w = SimpleNamespace()
     with caplog.at_level("INFO", logger="videodl.thay_logo"):
@@ -95,6 +130,7 @@ def test_log_khe_chi_khi_doi(caplog):
 # ---------------------------------------------------------------- dựng worker với con giả
 FAKE = """#!/bin/bash
 echo "S $$" >> "$FAKE_LOG"
+if [ -n "$FAKE_ENV_LOG" ]; then echo "$OMP_NUM_THREADS,$OPENBLAS_NUM_THREADS,$VECLIB_MAXIMUM_THREADS" >> "$FAKE_ENV_LOG"; fi
 if [ -n "$FAKE_PID_DIR" ]; then echo $$ > "$FAKE_PID_DIR/$$.pid"; fi
 sleep "${FAKE_SLEEP:-0.4}"
 echo "E $$" >> "$FAKE_LOG"
@@ -510,3 +546,23 @@ def test_con_dang_ky_sau_stop_van_bi_kill(monkeypatch):
     dung.set()
     ql.dang_ky(c)  # sinh ra SAU khi stop đã quét
     assert _cho(lambda: c.poll() is not None, 5)
+
+
+# ---------------------------------------------------------------- con pha nặng THẬT nhận env ghim luồng (qua Popen của worker)
+def test_con_pha_nang_nhan_luong_ghim_khi_nhieu_khe(san, song_song_4, monkeypatch):
+    """Đo ở tiến trình con giả: nhiều khe ⇒ con thấy 2,2,2. ĐỘT BIẾN: bỏ `env=song_song.env_con()` ở Popen ⇒ con thấy rỗng ⇒ ĐỎ."""
+    env_log = san.tmp / "env.log"
+    monkeypatch.setenv("FAKE_ENV_LOG", str(env_log))
+    (vid,) = san.tao(1)
+    san.nhip()
+    assert _cho(lambda: san.vet()[2] == 1)
+    assert env_log.read_text().splitlines() == ["2,2,2"]
+
+
+def test_con_pha_nang_1_1_khong_ghim(san, monkeypatch):
+    env_log = san.tmp / "env.log"
+    monkeypatch.setenv("FAKE_ENV_LOG", str(env_log))
+    san.tao(1)
+    san.nhip()
+    assert _cho(lambda: san.vet()[2] == 1)
+    assert env_log.read_text().splitlines() == [",,"]

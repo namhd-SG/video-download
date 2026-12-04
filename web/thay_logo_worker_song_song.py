@@ -29,6 +29,10 @@ RANH_LOAD_THEO_NHAN = 0.5  # … VÀ load1 < hệ số × số nhân CPU
 HAN_TERM_GIAY = 5  # như stop() cũ: TERM, chờ 5 s (hạn CHUNG cho mọi con), KILL, chờ 5 s
 GIAY_KHOI_DONG_GIUA_CON = 30  # nhiều khe: con kế tiếp chỉ mở sau ≥ ngần này giây kể từ con trước (cho RAM/load kịp phản ánh)
 HE_SO_TRAN_NHIEU_CON = 2  # nhiều con chạy cùng lúc tranh CPU ⇒ trần thời gian mỗi con nới gấp đôi
+# Nhiều khe: mỗi con mặc định chỉ dùng ngần này luồng BLAS/OpenMP — không ghim thì mỗi con bung theo số nhân, 4 con tranh nhau đẩy
+# load1 vượt ngưỡng ⇒ cổng rảnh/bận tụt 4 → 2 khe (đo prod 04/12: giờ 12h ở `ban` phần lớn thời gian). Env máy chủ đặt sẵn thì giữ nguyên.
+ENV_LUONG = ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "VECLIB_MAXIMUM_THREADS")
+LUONG_MOI_CON = "2"
 
 
 def dong_ho() -> float:
@@ -74,15 +78,36 @@ def ram_free_pct() -> int | None:
         return None
 
 
-def may_ranh() -> bool:
+def ly_do_ban() -> str | None:
+    """None = máy rảnh; còn lại = VÌ SAO bận (RAM hay load, kèm số) — để log khe nói được nguyên nhân tụt khe."""
     free = ram_free_pct()
-    if free is None or free < RANH_RAM_FREE_PCT:
-        return False
+    if free is None:
+        return "không đo được RAM"
+    if free < RANH_RAM_FREE_PCT:
+        return f"RAM free {free}% < {RANH_RAM_FREE_PCT}%"
     try:
         load1 = os.getloadavg()[0]
     except OSError:
-        return False
-    return load1 < RANH_LOAD_THEO_NHAN * (os.cpu_count() or 1)
+        return "không đo được load"
+    tran = RANH_LOAD_THEO_NHAN * (os.cpu_count() or 1)
+    if load1 >= tran:
+        return f"load1 {load1:.2f} ≥ {tran:g}"
+    return None
+
+
+def may_ranh() -> bool:
+    return ly_do_ban() is None
+
+
+def env_con() -> dict[str, str] | None:
+    """Env cho tiến trình con pha nặng. 1/1 ⇒ None (kế thừa nguyên, con một mình dùng hết nhân như cũ). Nhiều khe ⇒ ghim
+    `ENV_LUONG` = `LUONG_MOI_CON` cho biến nào env máy chủ CHƯA đặt (đặt rồi thì tôn trọng giá trị đó)."""
+    if not nhieu_khe():
+        return None
+    e = dict(os.environ)
+    for k in ENV_LUONG:
+        e.setdefault(k, LUONG_MOI_CON)
+    return e
 
 
 def tinh_so_khe(w) -> tuple[int, str]:
@@ -94,14 +119,16 @@ def tinh_so_khe(w) -> tuple[int, str]:
     ranh, ban = cau_hinh()
     if ranh == ban:
         return ranh, "co_dinh"
-    return (ranh, "ranh") if may_ranh() else (ban, "ban")
+    w._ly_do_ban = ly = ly_do_ban()  # giữ chi tiết cho ghi_log_khe; (số, lý do) trả về không đổi
+    return (ranh, "ranh") if ly is None else (ban, "ban")
 
 
 def ghi_log_khe(w, so: int, ly_do: str) -> None:
     """Log CHỈ khi (số khe, lý do) đổi so với lần trước — không log mỗi nhịp."""
     mon = (so, ly_do)
     if getattr(w, "_khe_cuoi", None) != mon:
-        log.info("thay logo: số khe pha nặng = %d (%s)", so, ly_do)
+        chi_tiet = getattr(w, "_ly_do_ban", None) if ly_do == "ban" else None
+        log.info("thay logo: số khe pha nặng = %d (%s)", so, f"{ly_do}: {chi_tiet}" if chi_tiet else ly_do)
         w._khe_cuoi = mon
 
 
