@@ -394,7 +394,7 @@ class ThayLogoWorker:
         if time.time() - self._don_luc >= CHU_KY_DON_GIAY:
             self._don_luc = time.time()
             log.info("thay logo: dọn file nhật ký %s", nhat_ky.don_dep(conn, self.data / "thay_logo"))
-            log.info("thay logo: dọn video giữ để sửa %s", khoanh.don_video_sua(conn, self.data))
+            log.info("thay logo: dọn video giữ để sửa %s", khoanh.don_video_sua(conn, self.data, dia_trong_gb=self.dia_trong_gb))  # cùng phép đo đĩa với cổng mot_luot
 
     def _scratch(self, vid: int) -> Path:
         d = self.data / "thay_logo_scratch" / str(vid)
