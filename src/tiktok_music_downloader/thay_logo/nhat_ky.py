@@ -178,15 +178,13 @@ def ghi_vet(conn, video_id: int, vet_so: int, v) -> None:
 def ghi_danh_gia(conn, video_id: int, member: str, ket_qua: str, loai_loi: str | None = None, ghi_chu: str = "",
                  job_video_id: int | None = None) -> None:
     """Nhiều lượt đánh giá/video được phép (giữ lịch sử). `hong` bắt buộc có loại lỗi — không có thì không tune được.
-    `job_video_id` (route): Hỏng ⇒ `tl_job_video.hong_lan += 1` CÙNG commit (một nguồn đếm, vá 3; luồng đầy đủ ở hong_lam_lai)."""
+    `job_video_id` (route, chỉ khi cờ vá 3 bật): gắn dòng với video của lượt. KHÔNG đụng `hong_lan` — đếm Hỏng chỉ ở hong_lam_lai.nhan_hong."""
     if ket_qua not in ("dat", "hong"):
         raise ValueError("ket_qua phải là 'dat' hoặc 'hong'")
     if ket_qua == "hong" and loai_loi not in LOAI_LOI:
         raise ValueError(f"đánh giá 'hong' cần loai_loi trong {LOAI_LOI}")
     conn.execute("INSERT INTO tl_danh_gia (video_id, member, ket_qua, loai_loi, ghi_chu, luc, job_video_id) VALUES (?,?,?,?,?,?,?)",
                  (video_id, member, ket_qua, loai_loi if ket_qua == "hong" else None, ghi_chu[:2000], time.time(), job_video_id))
-    if ket_qua == "hong" and job_video_id is not None:
-        conn.execute("UPDATE tl_job_video SET hong_lan = hong_lan + 1 WHERE id=?", (job_video_id,))
     conn.commit()
 
 

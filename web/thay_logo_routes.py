@@ -575,7 +575,10 @@ def dang_ky_route_member(app: FastAPI, lay_log_db: Callable[[], object], require
                     raise HTTPException(e.ma, str(e)) from None
             else:
                 try:
-                    nhat_ky.ghi_danh_gia(conn, row["video_log_id"], email, body.ket_qua, body.loai_loi, body.ghi_chu, job_video_id=vid)
+                    # Cờ tắt ⇒ KHÔNG gắn job_video_id: Hỏng lúc chưa có làm lại không được tính vào 3 lượt của vá 3 (hong_lan chỉ tăng
+                    # trong hong_lam_lai.nhan_hong) ⇒ ngày bật cờ, video có Hỏng cũ vẫn được đủ 3 lần làm lại.
+                    nhat_ky.ghi_danh_gia(conn, row["video_log_id"], email, body.ket_qua, body.loai_loi, body.ghi_chu,
+                                         job_video_id=vid if hong_lam_lai.dang_bat() else None)
                 except ValueError as e:
                     raise HTTPException(400, str(e)) from None
         finally:

@@ -1191,14 +1191,24 @@ def test_khoi_tao_them_cot_vao_db_cu_giu_du_lieu(tmp_path):
 
 
 # ---------------------------------------------------------------- vá 3: Hỏng ⇒ Chờ người (hong_lam_lai)
-def test_hong_co_tat_thi_y_nhu_cu_nhung_dem_mot_nguon(ctx, monkeypatch):
+def test_hong_co_tat_khong_tieu_luot_lam_lai_roi_bat_co_van_du_3_lan(ctx, monkeypatch):
+    """Cờ tắt: Hỏng 2 lần ⇒ 204, video vẫn `xong`, hong_lan=0 (không tiêu lượt). Bật cờ ⇒ Hỏng đầu tiên = lần 1/3, nhánh khoanh_lo."""
     monkeypatch.delenv("THAY_LOGO_HONG_LAM_LAI", raising=False)
     c, db = ctx
     vid, _ = _xong(db)
-    assert c.post(f"/api/thay-logo/videos/{vid}/danh-gia", headers=_h("a@x"), json={"ket_qua": "hong", "loai_loi": "sot_watermark"}).status_code == 204
+    for _ in range(2):
+        assert c.post(f"/api/thay-logo/videos/{vid}/danh-gia", headers=_h("a@x"), json={"ket_qua": "hong", "loai_loi": "sot_watermark"}).status_code == 204
     conn = nhat_ky.mo(db)
-    assert conn.execute("SELECT trang_thai, hong_lan FROM tl_job_video WHERE id=?", (vid,)).fetchone()[:] == ("xong", 1)
-    assert conn.execute("SELECT count(*) FROM tl_danh_gia WHERE job_video_id=? AND ket_qua='hong'", (vid,)).fetchone()[0] == 1
+    assert conn.execute("SELECT trang_thai, hong_lan FROM tl_job_video WHERE id=?", (vid,)).fetchone()[:] == ("xong", 0)
+    assert conn.execute("SELECT count(*) FROM tl_danh_gia WHERE ket_qua='hong'").fetchone()[0] == 2  # lịch sử chấm vẫn ghi đủ
+    assert conn.execute("SELECT count(*) FROM tl_danh_gia WHERE job_video_id IS NOT NULL").fetchone()[0] == 0  # không gắn vào lượt đếm vá 3
+    conn.close()
+    monkeypatch.setenv("THAY_LOGO_HONG_LAM_LAI", "bat")
+    r = c.post(f"/api/thay-logo/videos/{vid}/danh-gia", headers=_h("a@x"), json={"ket_qua": "hong", "loai_loi": "sot_watermark"})
+    assert r.status_code == 200 and r.json()["hong"]["hong_lan"] == 1 and r.json()["hong"]["nhanh"] == "khoanh_lo"
+    conn = nhat_ky.mo(db)
+    assert conn.execute("SELECT count(*) FROM tl_danh_gia WHERE job_video_id=? AND ket_qua='hong'", (vid,)).fetchone()[0] == 1  # một nguồn đếm
+    conn.close()
 
 
 def test_hong_co_bat_chua_ap_ve_cho_nguoi_va_gui_lai_409(ctx, monkeypatch):

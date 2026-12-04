@@ -176,6 +176,17 @@ def test_ti_le_sai_dem_video_khong_dem_luot(san):
         conn.close()
 
 
+def test_ghi_danh_gia_khong_dem_hong_lan_chi_nhan_hong_dem(san):
+    """hong_lan chỉ tăng trong nhan_hong: ghi_danh_gia (kể cả có job_video_id) không đụng tới."""
+    conn = san.mo()
+    try:
+        log_id = conn.execute("SELECT video_log_id FROM tl_job_video WHERE id=?", (san.vids[0],)).fetchone()[0]
+        nhat_ky.ghi_danh_gia(conn, log_id, A, "hong", "sot_watermark", job_video_id=san.vids[0])
+    finally:
+        conn.close()
+    assert _v(san)["hong_lan"] == 0
+
+
 @pytest.mark.parametrize("v", ["", "tat", "lạ"])
 def test_co_tat(monkeypatch, v):
     monkeypatch.setenv(hong_lam_lai.TEN_CO, v)
