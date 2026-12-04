@@ -44,8 +44,9 @@ def _dinh_nms(m: np.ndarray, k: int, h: int, w: int) -> list[tuple[int, int, flo
     return out
 
 
-def _ung_vien_khung(g, tho, tinh, ti_le_tinh, loc_phu_de=True):
-    """K ứng viên (x, y, điểm, w, h) của một khung, điểm giảm dần; thiếu thì độn ứng viên điểm −1."""
+def _ung_vien_khung(g, tho, tinh, ti_le_tinh, loc_phu_de=True, gf=None):
+    """K ứng viên (x, y, điểm, w, h) của một khung, điểm giảm dần; thiếu thì độn ứng viên điểm −1.
+    `gf` = `_hp(g, SIGMA)` người gọi đã tính (dùng chung với `_ung_vien_neo`, khỏi lọc thông cao cả khung hai lần); None ⇒ tự tính."""
     H, W = g.shape
     gh = _hp(cv2.resize(g, (W // 2, H // 2), interpolation=cv2.INTER_AREA), SIGMA / 2)
     raw = []
@@ -61,7 +62,7 @@ def _ung_vien_khung(g, tho, tinh, ti_le_tinh, loc_phu_de=True):
             chon.append(r)
         if len(chon) == K:
             break
-    gf = _hp(g, SIGMA)
+    gf = _hp(g, SIGMA) if gf is None else gf
     uv = []
     for _, cx, cy, s0 in chon:
         best = None
@@ -152,9 +153,10 @@ def dinh_vi(nguon: NguonKhung, mau: np.ndarray, neo: list[tuple[int, int, int, i
     for i, g in enumerate(nguon.doc_tuan_tu()):
         if i % buoc:
             continue
-        uv, bi_loc = _ung_vien_khung(g, tho, tinh, ti_le_tinh, loc_phu_de)
+        gf = _hp(g, SIGMA)  # một lần mỗi khung, dùng chung cho dò toàn khung và dò quanh neo
+        uv, bi_loc = _ung_vien_khung(g, tho, tinh, ti_le_tinh, loc_phu_de, gf=gf)
         if neo:
-            _ung_vien_neo(g, _hp(g, SIGMA), tinh, neo, uv, loc_phu_de, i)
+            _ung_vien_neo(g, gf, tinh, neo, uv, loc_phu_de, i)
         if neo_ai:
             _ung_vien_neo_ai(g, tinh, neo_ai, uv, i)
         out.append((uv, bi_loc))
