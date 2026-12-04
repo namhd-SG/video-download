@@ -418,7 +418,7 @@ def test_vet_vong_hai_tu_box_sot_khong_tu_render_va_khong_box_nao_roi_mat(monkey
     monkeypatch.setattr(duong_ong, "gom_vet", gom_gia)
     monkeypatch.setattr(duong_ong, "xu_ly_vet", vet_gia)
     kq = duong_ong.xu_ly_video(object(), a + [sot])
-    assert [len(c) for c in goi] == [4, 1]  # vòng hai chạy đúng trên box sót
+    assert [len(c) for c in goi] == [4]  # vòng hai KHÔNG dò lại box sót (đằng nào cũng không tự render) — cắt sớm 2c
     assert kq.trang_thai == "cho_nguoi" and duong_ong.LY_DO_VONG_HAI in kq.ly_do
     vong_hai = kq.vet[1]
     assert vong_hai.trang_thai == "cho_nguoi" and vong_hai.khung_render == []  # không một khung nào được dán logo
@@ -519,3 +519,67 @@ def test_hat_giong_agy_nho_khong_dung_tim_kiem_day_du(monkeypatch):
     duong_ong.xu_ly_video(object(), tay)
     assert len(goi) == 1
 
+
+
+def test_vong_hai_box_sot_trung_vet_vong_mot_khac_van_gop_va_render(monkeypatch):
+    """Cắt sớm 2c phải đứng SAU `_vet_da_giai_thich`: box sót của cụm 0 nằm đúng chỗ vết cụm 1 ⇒ gộp vào vết đó, video vẫn `render`,
+    không đánh `cho_nguoi` oan và không dò thêm lượt nào."""
+    a = [BoxMoi(k, 10, 10, 40, 20, cum=0) for k in (0, 5, 10)]
+    b = [BoxMoi(k, 300, 200, 40, 20, cum=1) for k in (0, 5, 10)]
+    sot = BoxMoi(15, 300, 200, 40, 20, cum=0)
+    lan = []
+
+    def gom_gia(boxes, nguon):
+        lan.append(1)
+        return [a + [sot], b] if len(lan) == 1 else [list(boxes)]
+
+    goi = []
+
+    def vet_gia(nguon, cl, moi_box=None):
+        goi.append(list(cl))
+        dau = cl[0]
+        return duong_ong.KetQuaVet("render", len(cl), track=[{"frame": f, "x": dau.x, "y": dau.y, "w": dau.w, "h": dau.h} for f in range(20)],
+                                   khung_render=[{"frame": f} for f in range(20)])
+    monkeypatch.setattr(duong_ong, "gom_vet", gom_gia)
+    monkeypatch.setattr(duong_ong, "xu_ly_vet", vet_gia)
+    kq = duong_ong.xu_ly_video(object(), a + [sot] + b)
+    assert [len(c) for c in goi] == [4, 3] and len(lan) == 2
+    assert kq.trang_thai == "render" and len(kq.vet) == 2
+    assert kq.vet[1].box_cum == 4 and kq.vet[1].thong_tin["cum_gop"] == 1
+
+
+def _cam_goi(monkeypatch, *ten):
+    for t in ten:
+        monkeypatch.setattr(duong_ong, t, lambda *a, _t=t, **k: pytest.fail(f"cắt sớm mà vẫn gọi {_t}"))
+
+
+def test_xu_ly_vet_rot_bang_chung_cat_som_khong_doc_lai_video(monkeypatch):
+    """2b: `_bang_chung` chỉ chấm trên `det` sau theo_vet ⇒ rớt thì trả `cho_nguoi` NGAY, không chạy 4 lượt đọc video sau. Track tối
+    thiểu thuần RAM vẫn đủ khung (track.json.gz/tl_vet cùng độ dài), `khop={}` (tl_vet.khop NULL = chưa qua cổng), cờ `cat_som`."""
+    clip = tao_clip()
+    monkeypatch.setattr(duong_ong, "_bang_chung", lambda *a, **k: "vết nhảy loạn (giả)")
+    _cam_goi(monkeypatch, "bo_moi_chu", "bam_lai_doan_mat", "kiem_hinh_truoc_dan", "ap_moi_cong", "gan_moc_ai", "theo_lo_trinh")
+    v = duong_ong.xu_ly_vet(clip.nguon, clip.box_moi())
+    assert v.trang_thai == "cho_nguoi" and v.ly_do == "vết nhảy loạn (giả)" and v.khung_render == []
+    assert v.khop == {} and v.thong_tin["cat_som"] is True and "nen95" in v.thong_tin
+    assert len(v.track) == clip.nguon.so_khung() and v.doan and v.nhay is not None
+    assert any(e.get("state") == "detected" for e in v.track)  # quỹ đạo thô còn cho nhật ký
+    assert all("diem_tot" in e and "loc_pd" in e for e in v.track)
+    assert v.tuong_phan_mau > 0 and v.ncc_moi != 0
+
+
+def test_xu_ly_vet_cat_som_cung_quyet_dinh_voi_duong_day_du():
+    """Cắt sớm không đổi quyết định: vết đủ bằng chứng (clip chuẩn) vẫn qua hết đường cũ và `render`, không có cờ `cat_som`."""
+    v = duong_ong.xu_ly_vet(tao_clip().nguon, tao_clip().box_moi())
+    assert v.trang_thai == "render" and "cat_som" not in v.thong_tin and v.khop
+
+
+def test_xu_ly_vet_mien_tay_khong_cat_som(monkeypatch):
+    """`mien_tay=True` chấm bằng chứng SAU mọi cổng (det_sau) ⇒ không được cắt sớm trên `det` thô."""
+    clip = tao_clip()
+    monkeypatch.setattr(duong_ong, "_bang_chung", lambda *a, **k: "rớt (giả)")
+    goi = []
+    that = duong_ong.ap_moi_cong
+    monkeypatch.setattr(duong_ong, "ap_moi_cong", lambda *a, **k: goi.append(1) or that(*a, **k))
+    v = duong_ong.xu_ly_vet(clip.nguon, clip.box_moi(), mien_tay=True)
+    assert goi == [1] and v.trang_thai == "cho_nguoi" and "cat_som" not in v.thong_tin
