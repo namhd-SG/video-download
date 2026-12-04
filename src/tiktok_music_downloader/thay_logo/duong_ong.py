@@ -242,6 +242,10 @@ def xu_ly_vet(nguon: NguonKhung, cum: list[BoxMoi], neo_ai: list[BoxMoi] = (), m
     for b in cum:
         hop_moi.setdefault(b.khung, []).append((b.x, b.y, b.w, b.h))
     det, tt = theo_vet([u for u, _ in uv], mau.shape[::-1], khung_moi, hop_moi)  # chỉ lần cuối có cổng danh tính
+    if not mien_tay:  # cắt sớm: bằng chứng chỉ chấm trên `det` ⇒ rớt thì bỏ 4 lượt đọc video sau (bo_moi_chu…ap_moi_cong), cùng quyết định
+        ly_do_som = _bang_chung(det, khung_moi, len(cum), tt, _so_box_tinh(cum))
+        if ly_do_som:
+            return _vet_cat_som(nguon, det, uv, mau, cum, round(ncc, 3), tu_choi, nhan, dict(tt, cat_som=True), ly_do_som)
     det_sach, moi_chu = (det, 0) if bo_pd else bo_moi_chu(nguon, det, mau)  # vết khoá nhầm chữ phụ đề ⇒ thành lỗ
     ai = {}
     if neo_ai:  # lộ trình chỉ chạy ở lượt có AI: không mốc AI thì mồi đứng yên dày đặc (test_2 k371–k403) chiếm đa số cửa sổ khớp
@@ -255,17 +259,28 @@ def xu_ly_vet(nguon: NguonKhung, cum: list[BoxMoi], neo_ai: list[BoxMoi] = (), m
     hinh = kiem_hinh_truoc_dan(nguon, track, mau)
     kq = ap_moi_cong(nguon, track, mau, cum, moi_box, mien_tay)
     kq.ncc_moi, kq.tu_hoc_bi_tu_choi, kq.nhan, kq.doan, kq.thong_tin = round(ncc, 3), tu_choi, nhan, doan, dict(tt, kiem_hinh=hinh, bam_hai_chieu=bam, ai_vong_hai=ai)
+    ly_do = ""  # nhánh không mien_tay đã chấm `_bang_chung(det)` và cắt sớm ngay sau theo_vet
     if mien_tay:  # bằng chứng trên khung bộ dò bắt thật VÀ còn sống sau kiem_hinh + 4 cổng nội dung (không tính khung bị chặn/lấp)
         det_sau = {e["frame"]: e for e in track if e.get("state") == "detected" and not e.get("quy_dao") and e.get("score") is not None}
         ly_do = _bang_chung(det_sau, khung_moi, len(cum), tt, _so_box_tinh(cum))
         if not ly_do and kq.trang_thai == "render" and not mt.vet_phu_moi_box(track, cum):
             ly_do = mt.LY_DO_KHONG_PHU
-    else:
-        ly_do = _bang_chung(det, khung_moi, len(cum), tt, _so_box_tinh(cum))
     if ly_do:
         kq.trang_thai, kq.khung_render, kq.ly_do = "cho_nguoi", [], ly_do
     kq.nhay = do_nhay(doan, {e["frame"] for e in kq.khung_render})
     return kq
+
+
+def _vet_cat_som(nguon: NguonKhung, det: dict[int, dict], uv, mau: np.ndarray, cum: list[BoxMoi], ncc: float, tu_choi: int,
+                 nhan: str, thong_tin: dict, ly_do: str) -> KetQuaVet:
+    """Vết rớt bằng chứng ngay sau `theo_vet`: dựng track tối thiểu THUẦN RAM (0 lượt đọc video) — giữ quỹ đạo thô, `so_khung`, điểm
+    khớp, khung lọc phụ đề cho nhật ký/track.json.gz; `khop={}` ⇒ tl_vet.khop NULL phân biệt với vết đã qua cổng. Vết `cho_nguoi`
+    ⇒ cả video `cho_nguoi`, web khoanh/soi không đọc track của nó (agy R1b 05/12)."""
+    che, doan = lap_va_lam_muot(det, len(uv))
+    track = _track_day_du(len(uv), _kep_vao_khung(che, nguon.rong, nguon.cao), uv)
+    _, tcon = mat_na_va_tuong_phan(mau)
+    return KetQuaVet("cho_nguoi", len(cum), ncc, track=track, tu_hoc_bi_tu_choi=tu_choi, tuong_phan_mau=round(tcon, 1),
+                     ly_do=ly_do, nhay=do_nhay(doan, set()), doan=doan, nhan=nhan, thong_tin=thong_tin)
 
 
 def mau_giong_phu_de(mau: np.ndarray) -> bool:
@@ -342,7 +357,7 @@ def _xu_ly_cac_cum(nguon: NguonKhung, cum: list[list[BoxMoi]], vet: list[KetQuaV
 
     `tu_render=False` (vòng hai): vết MỚI dò từ box sót không được tự render. Mẫu học từ 1–2 box mà phần lớn crop là nền thì vết bám
     nền tĩnh, qua mọi cổng (khớp mồi đúng chỗ, dò được hàng trăm khung) và dán logo lên nội dung cả video — đo được ở v24 L2 (chân
-    người) và v05 L2 (phụ đề). Cụm vòng hai trùng vết vòng một thì vẫn gộp như thường."""
+    người) và v05 L2 (phụ đề). Cụm vòng hai trùng vết vòng một thì vẫn gộp như thường; không trùng ⇒ `cho_nguoi` NGAY, không dò."""
     chua: list[BoxMoi] = []
     for cl in cum:
         if mien_tay:  # MỌI cụm chịu luật chặt, bất kể len(cl); không gộp theo vết khác (mỗi logo_so độc lập)
@@ -357,6 +372,9 @@ def _xu_ly_cac_cum(nguon: NguonKhung, cum: list[list[BoxMoi]], vet: list[KetQuaV
             trung.box_cum += len(cl)
             trung.thong_tin["cum_gop"] = trung.thong_tin.get("cum_gop", 0) + 1
             continue
+        if not tu_render:  # vòng hai không bao giờ tự render ⇒ khỏi dò cả video để rồi bỏ (cùng tiền lệ hạt giống nhỏ dưới)
+            vet.append(KetQuaVet("cho_nguoi", len(cl), nhan=_ten_cum(cl), ly_do=LY_DO_VONG_HAI))
+            continue
         if tu_render and len(cl) < CUM_LON and not any(b.nguon == "tay" for b in cl):
             # hạt giống nhỏ không bao giờ tự render ở vòng một (xem dưới): khỏi dò cả video để rồi bỏ — đỡ vết/ảnh rác
             vet.append(KetQuaVet("cho_nguoi", len(cl), nhan=_ten_cum(cl), ly_do=LY_DO_HAT_GIONG_NHO.format(n=len(cl))))
@@ -364,9 +382,7 @@ def _xu_ly_cac_cum(nguon: NguonKhung, cum: list[list[BoxMoi]], vet: list[KetQuaV
         so_cum = {b.cum for b in cl}
         ai = [b for b in neo_ai if b.cum in so_cum]
         v = xu_ly_vet(nguon, cl, ai, moi_box) if ai else xu_ly_vet(nguon, cl, moi_box=moi_box)
-        if v.trang_thai == "render" and not tu_render:
-            v.trang_thai, v.khung_render, v.ly_do = "cho_nguoi", [], LY_DO_VONG_HAI
-        elif v.trang_thai == "render" and len(cl) < CUM_LON:
+        if v.trang_thai == "render" and len(cl) < CUM_LON:
             v.trang_thai, v.khung_render, v.ly_do = "cho_nguoi", [], LY_DO_HAT_GIONG_NHO.format(n=len(cl))
         vet.append(v)
         if v.trang_thai == "render":
