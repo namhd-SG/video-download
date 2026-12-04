@@ -31,7 +31,7 @@ LECH_BOX_PX = 80.0   # tâm box agy xa tư thế dự đoán hơn ngưỡng (to�
 _CAN_VUONG = dict(mat_na="vuong", R=4, canh_mep=100, dg=1.5, diem_min=0.3, dich_max=None)
 _CAN_ICON = dict(mat_na="loi", R=5, canh_mep=80, dg=2.5, diem_min=0.45, dich_max=5.0)
 CAU_HINH: dict[str, dict] = {
-    "ho1": dict(loai="mo", canh_moi=111, duc=0.7, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",), can=_CAN_VUONG),
+    "ho1": dict(loai="mo", canh_moi=111, duc=0.3, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",), can=_CAN_VUONG),
     "icon_A3": dict(loai="mo", canh_moi=70, duc=0.3, goc_bu=45.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",), can=_CAN_ICON),
     "icon_A67": dict(loai="mo", canh_moi=70, duc=0.3, goc_bu=45.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",), can=_CAN_ICON),
     # B3: logo cũ HIỆN DẦN ở ~10 khung đầu (k ước từng khung trên video dev B3, v7 `cong_B3_thu_vien.json:k_hien_dan`, fps 30; khung 0–1 chưa hiện ⇒ k=0 ⇒ không thay).
@@ -39,7 +39,10 @@ CAU_HINH: dict[str, dict] = {
     "icon_A67_B3": dict(loai="mo", canh_moi=82, duc=0.3, goc_bu=45.0, sm=1.0, cho_phep_bat=True, can_du_logo=("logo",), can=_CAN_ICON,
                         k_dau={0: 0.0, 1: 0.0, 2: 0.089, 3: 0.124, 4: 0.255, 5: 0.158, 6: 0.546, 7: 0.295, 8: 0.34, 9: 0.884, 10: 1.0}, k_dau_fps=30.0),
 }
-TRANG_THAI = ("khop", "khong_khop", "ngoai_pham_vi_kho", "ngoai_pham_vi_fps", "ngoai_allowlist", "loi")
+TRANG_THAI = ("khop", "khong_khop", "ngoai_pham_vi_kho", "ngoai_pham_vi_fps", "ngoai_allowlist", "loi", "lech_noi_dung")
+# Cổng kiểm NỘI DUNG (plan 261204-1606): luôn ĐO + ghi `qd_noi_dung` khi `khop` và mục có bản đồ; chỉ ĐỔI trạng thái ⇒ `lech_noi_dung`
+# khi cờ này = 1 (ĐK ĐP-c7: đi bong ghi số trước, bật chặn là bước riêng ĐP gật). Lỗi trong cổng ⇒ coi như KHÔNG ĐẠT (không mở cửa khi hỏng).
+TEN_CO_CHAN = "THAY_LOGO_CHAN_NOI_DUNG"
 
 
 def che_do() -> str:
@@ -49,6 +52,26 @@ def che_do() -> str:
             log.warning("%s=%r không hỗ trợ (chỉ tat|bong|bat) ⇒ coi như tat", TEN_CO, v)
         return "tat"
     return v
+
+
+def chan_noi_dung() -> bool:
+    return os.environ.get(TEN_CO_CHAN, "").strip() == "1"
+
+
+def kiem_noi_dung_khop(video: str, best: dict, cot: dict) -> None:
+    """Đo nội dung logo tại tư thế quỹ đạo ⇒ `cot['qd_noi_dung']` (JSON số đo + `dat`); cờ chặn bật và không đạt ⇒ `lech_noi_dung`. Không ném."""
+    if best.get("muc") not in CAU_HINH:
+        return
+    try:
+        from .kiem_noi_dung import dat_noi_dung, do_noi_dung
+        so = do_noi_dung(video, best)
+        so["dat"] = dat_noi_dung(so)
+    except Exception as e:  # noqa: BLE001 — hỏng ⇒ KHÔNG đạt (an toàn), ghi lý do
+        log.warning("thay logo quỹ đạo: cổng nội dung lỗi %s: %s", type(e).__name__, e)
+        so = {"dat": False, "loi": f"{type(e).__name__}: {e}"[:300]}
+    cot["qd_noi_dung"] = json.dumps(so, ensure_ascii=False)
+    if chan_noi_dung() and not so["dat"]:
+        cot["qd_trang_thai"] = "lech_noi_dung"
 
 
 def kiem_pham_vi(rong: int, cao: int, fps: float) -> str | None:
@@ -124,6 +147,8 @@ def danh_gia_bong(video: str, boxes=()) -> dict:
                 cot["qd_box_ngoai_qd"] = ti_le_box_ngoai(b, r["bang"][b["bien_the"]], list(boxes), rong, cao)
             except Exception as e:  # noqa: BLE001
                 log.warning("thay logo quỹ đạo (bong) qd_box_ngoai_qd lỗi %s: %s", type(e).__name__, e)
+            if cot["qd_trang_thai"] == "khop":
+                kiem_noi_dung_khop(video, b, cot)
     except Exception as e:  # noqa: BLE001 — bong không được làm hỏng job
         log.warning("thay logo quỹ đạo (bong) lỗi %s: %s", type(e).__name__, e)
         cot["qd_trang_thai"] = "loi"
