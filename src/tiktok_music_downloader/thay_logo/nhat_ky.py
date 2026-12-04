@@ -63,6 +63,9 @@ _COT_VIDEO_THEM_SAU = (("duong_dan_truoc", "TEXT"), ("duong_dan_sau", "TEXT"), (
                        # `bat` (R2): chế độ cờ, quyết định render_qd|v2|cho_nguoi + lý do, A sau gỡ, giây render, JSON vùng logo đã thay
                        ("qd_che_do", "TEXT"), ("qd_quyet_dinh", "TEXT"), ("qd_ly_do", "TEXT"), ("qd_a_sau_go", "REAL"),
                        ("qd_giay_render", "REAL"), ("qd_logo_da_thay", "TEXT"),
+                       # R3 (P3) ảnh thử ở `bong`: JSON [[truoc, sau], …], ms/khung thay_khung, ƯỚC giây render (chưa gồm mã hoá), lý do
+                       ("qd_anh_thu_duong_dan", "TEXT"), ("qd_anh_thu_ms_khung", "REAL"), ("qd_anh_thu_uoc_giay_render", "REAL"),
+                       ("qd_anh_thu_ly_do", "TEXT"),
                        ("ch_trang_thai", "TEXT"), ("ch_muc", "TEXT"), ("ch_diem", "REAL"), ("ch_diem_p75", "REAL"),
                        ("ch_ty_le_bien", "REAL"), ("ch_box_ngoai", "REAL"), ("ch_n_mau", "INTEGER"), ("ch_seed", "INTEGER"),
                        ("ch_giay", "REAL"))
@@ -200,7 +203,7 @@ def don_dep(conn, thu_muc_goc: Path, bay_gio: float | None = None, tran_byte: in
                CASE WHEN EXISTS (SELECT 1 FROM tl_ca_khoanh c WHERE c.video_log_id = v.id){sql_ca_qua_luot(conn, 'v.id')} THEN 'hong'
                     ELSE (SELECT ket_qua FROM tl_danh_gia d WHERE d.video_id = v.id ORDER BY luc DESC LIMIT 1) END AS danh_gia_cuoi
         FROM tl_video v WHERE v.duong_dan_track IS NOT NULL OR v.duong_dan_sheet IS NOT NULL
-           OR v.duong_dan_truoc IS NOT NULL OR v.duong_dan_sau IS NOT NULL ORDER BY v.bat_dau""").fetchall()
+           OR v.duong_dan_truoc IS NOT NULL OR v.duong_dan_sau IS NOT NULL OR v.qd_anh_thu_duong_dan IS NOT NULL ORDER BY v.bat_dau""").fetchall()
 
     def co(vid):
         d = Path(thu_muc_goc) / str(vid)
@@ -222,6 +225,6 @@ def don_dep(conn, thu_muc_goc: Path, bay_gio: float | None = None, tran_byte: in
             con_lai -= tong[r["id"]]
     for vid in xoa:
         shutil.rmtree(Path(thu_muc_goc) / str(vid), ignore_errors=True)
-        conn.execute("UPDATE tl_video SET duong_dan_track=NULL, duong_dan_sheet=NULL, duong_dan_truoc=NULL, duong_dan_sau=NULL WHERE id=?", (vid,))
+        conn.execute("UPDATE tl_video SET duong_dan_track=NULL, duong_dan_sheet=NULL, duong_dan_truoc=NULL, duong_dan_sau=NULL, qd_anh_thu_duong_dan=NULL, qd_anh_thu_ms_khung=NULL, qd_anh_thu_uoc_giay_render=NULL, qd_anh_thu_ly_do=NULL WHERE id=?", (vid,))
     conn.commit()
     return {"xoa": len(xoa), "byte_con_lai": con_lai}
