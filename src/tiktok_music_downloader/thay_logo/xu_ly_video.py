@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 from . import chu_mo, nhat_ky, quy_dao, render
+from .quy_dao.anh_thu import anh_thu
 from .quy_dao.quyet_dinh import quyet_dinh_bat
 from .box_moi import BoxMoi
 from .duong_ong import KetQuaVideo, xu_ly_video as chay_loi
@@ -178,6 +179,15 @@ def _thu_render_qd(video: str, dau_ra: str, ffmpeg: str, best: dict, cot_qd: dic
     return dau_ra
 
 
+def _anh_thu_bong(video: str, cot_qd: dict, thu_muc: Path) -> dict:
+    """Cột `qd_anh_thu_*` cho `bong`+`khop`. Lỗi bất ngờ (kể cả JSON `qd_ket_qua` hỏng) ⇒ ghi lý do, job vẫn xong như v2."""
+    try:
+        return anh_thu(video, json.loads(cot_qd.get("qd_ket_qua") or "null"), thu_muc)
+    except Exception as e:  # noqa: BLE001
+        log.warning("thay logo: ảnh thử lỗi %s: %s", type(e).__name__, e)
+        return {"qd_anh_thu_ly_do": f"loi: {type(e).__name__}: {e}"[:300]}
+
+
 def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path, *, nguon_video: str,
           ffmpeg: str, job_id: int | None = None, token_agy: int | None = None, man_ket_agy: bool | None = None,
           vet_cu: list | None = None, mien_tay: bool = False) -> dict:
@@ -235,6 +245,8 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
         # nhánh quỹ đạo v7 ở chế độ `bong`: chỉ GHI NHẬT KÝ, đầu ra vẫn là v2 (`tat` ⇒ không gọi bộ nhận)
         if che == "bong":
             cot_qd = quy_dao.danh_gia_bong(video, boxes)
+            if cot_qd.get("qd_trang_thai") == "khop" and not vet_cu and not mien_tay:  # R3: ảnh thử, KHÔNG đổi dau_ra/qd_trang_thai
+                cot_qd.update(_anh_thu_bong(video, cot_qd, d / "anh_thu"))
         trang_thai, ly_do = (kq.trang_thai, kq.ly_do) if kq else ("cho_nguoi", f"quỹ đạo (bat) giao người: {qd.ly_do}")
         # nhánh chữ mờ bay ở chế độ `bong` (độc lập cờ quỹ đạo): chỉ GHI NHẬT KÝ `ch_*`; bỏ qua lượt có vết cũ / box tay (plan §2)
         cot_ch = (chu_mo.danh_gia_bong(video, cot_qd.get("qd_trang_thai"))
