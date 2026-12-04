@@ -188,25 +188,66 @@ def test_go_tong_hop_sai_so_nho(muc):
     y0, y1, x0, x1 = roi
     err = np.abs(r.astype(int) - I.astype(int))[y0:y1, x0:x1]
     errj = np.abs(J.astype(int) - I.astype(int))[y0:y1, x0:x1]
-    assert errj.max() > 30 and err.mean() < 1.5 and np.percentile(err, 99) <= 10, (err.mean(), np.percentile(err, 99))
+    assert errj.max() > 30 and err.mean() < 0.8 and np.percentile(err, 99) <= 6, (err.mean(), np.percentile(err, 99))
 
 
 @pytest.mark.skipif(not (REF / "goc" / "v10.mp4").exists(), reason="không có khung dev ngoài repo")
 def test_go_khop_script_v7_cu_tren_khung_dev_that():
-    """Khung ho1 thật (v10, khung 200, tư thế chung pose_cuoi) ở 720×1280: bản ROI so script v7 cũ chạy toàn khung."""
+    """Khung ho1 thật (v10, tư thế chung pose_cuoi, gồm khung logo sát mép trái) ở 720×1280: bản ROI so script v7 cũ chạy toàn khung.
+    Ngưỡng: lệch tối đa 2 mức xám/px (đo thực = 0)."""
     import importlib.util
     spec = importlib.util.spec_from_file_location("bd_cu", REF / "loi" / "ban_do_logo_cu.py")
     cu = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(cu)
-    cap = cv2.VideoCapture(str(REF / "goc" / "v10.mp4"))
-    cap.set(cv2.CAP_PROP_POS_FRAMES, 200)
-    ok, f = cap.read()
-    cap.release()
-    assert ok
     P = {int(k): v for k, v in json.loads((REF / "ho1" / "pose_cuoi.json").read_text()).items()}
-    cx, cy, g = P[200][:3]
     z = np.load(REF / "ho1" / "logo_ho1.npz")
-    ref, a_cu = cu.BanDo(z["a"], z["aC"], a_hang_loi=0.2, loi=0.6).go(f, cx, cy, g, 1.0)
-    r, a, roi = nap.nap_ban_do("ho1").go(f, cx, cy, g, 1.0)
-    d = np.abs(r.astype(int) - ref.astype(int))
-    assert d.max() <= 2 and d.mean() < 0.05, (d.max(), d.mean())  # ngưỡng ghi rõ: tối đa 2 mức, TB < 0,05 mức
+    bd_cu = cu.BanDo(z["a"], z["aC"], a_hang_loi=0.2, loi=0.6)
+    cap = cv2.VideoCapture(str(REF / "goc" / "v10.mp4"))
+    da_so = 0
+    for n in (10, 90, 200, 300, 420):
+        if n not in P:
+            continue
+        cap.set(cv2.CAP_PROP_POS_FRAMES, n)
+        ok, f = cap.read()
+        assert ok
+        cx, cy, g = P[n][:3]
+        ref, _ = bd_cu.go(f, cx, cy, g, 1.0)
+        r, a, roi = nap.nap_ban_do("ho1").go(f, cx, cy, g, 1.0)
+        d = np.abs(r.astype(int) - ref.astype(int))
+        assert d.max() <= 2, (n, d.max())
+        assert (ref != f).any()
+        da_so += 1
+    cap.release()
+    assert da_so >= 3
+
+
+@pytest.mark.skipif(not (REF / "goc" / "v10.mp4").exists(), reason="không có khung dev ngoài repo")
+def test_can_tu_the_khop_script_v7_cu_va_ben_theo_khung():
+    """720×1280: trùng can_va_cong.can_tu_the cũ (ngưỡng 0,01 px); 1080×1920 / 360×640 (resize khung dev): lệch ≤1 px chuẩn, ≤1° so bản 720."""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("cv_cu", REF / "loi" / "can_va_cong.py")
+    cu = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cu)
+    P = {int(k): v for k, v in json.loads((REF / "ho1" / "pose_cuoi.json").read_text()).items()}
+    z = np.load(REF / "ho1" / "logo_ho1.npz")
+    mau_cu = cu.thong_cao(cu.xam(np.clip(z["aC"], 0, 255).astype(np.uint8)))
+    mk = np.zeros((120, 120), np.float32)
+    mk[14:106, 14:106] = 1
+    bd = nap.nap_ban_do("ho1")
+    cap = cv2.VideoCapture(str(REF / "goc" / "v10.mp4"))
+    dem = 0
+    for n in (0, 454):
+        cap.set(cv2.CAP_PROP_POS_FRAMES, n)
+        ok, f = cap.read()
+        cx, cy, g = P[n][:3]
+        cu_kq = cu.can_tu_the(cu.xam(f), mau_cu, mk, cx, cy, g)
+        assert cu_kq is not None
+        for w, h in KHO:
+            ff = f if w == 720 else cv2.resize(f, (w, h), interpolation=cv2.INTER_AREA if w < 720 else cv2.INTER_CUBIC)
+            kq = can_tu_the(xam(ff), mau_can(bd), mat_na_vuong(bd.S), cx, cy, g)
+            assert kq is not None, (n, w)
+            tol = 0.01 if w == 720 else 1.0
+            assert abs(kq[0] - cu_kq[0]) <= tol and abs(kq[1] - cu_kq[1]) <= tol and abs(kq[2] - cu_kq[2]) <= (0.01 if w == 720 else 1.0), (n, w, kq, cu_kq)
+            dem += 1
+    cap.release()
+    assert dem == 6

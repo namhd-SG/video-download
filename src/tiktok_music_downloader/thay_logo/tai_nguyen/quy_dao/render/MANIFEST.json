@@ -1,0 +1,59 @@
+{
+ "ghi_chu": "dựng bởi scripts/dong_goi_quy_dao_render.py; sha256 = băm tệp; noi_dung_sha = băm a+aC (ổn định dù zip đổi dấu thời gian)",
+ "tep": {
+  "LOGO_vuong.png": {
+   "nguon": "logo-moi/LOGO_vuong.png",
+   "nguon_sha256": "919d1ca0b699474cae4d598dd5d141aafe051acb09f3524b3a548dcff7e3a703",
+   "sha256": "919d1ca0b699474cae4d598dd5d141aafe051acb09f3524b3a548dcff7e3a703"
+  },
+  "bd_ho1.npz": {
+   "nguon": "ho1/logo_ho1.npz",
+   "nguon_sha256": "ceccb0ba79301493935c31f5be208acff97f7a9b1cca239d6a459de59906cbb2",
+   "noi_dung_sha": "0a4e6908f7e54e74b82e283abb50e3c3889e811fdfce2fff23a9b80438f76d55",
+   "sha256": "9ac21944d810b8934f992f7b1ad07084ec7852cbbdae6d8de7b4514dd229b01e",
+   "shape": [
+    120,
+    120,
+    3
+   ]
+  },
+  "bd_icon_A3.npz": {
+   "nguon": "go-xoay/logo_A3.npz",
+   "nguon_sha256": "298fc425fea4ab13f1f37435bfaa9ab675b471110ed04bd76571f96b75eb6d6f",
+   "noi_dung_sha": "b6bc72afce764abc16fc9b9c75c89bb348c01f0807e5279c264a66fcc7c97650",
+   "sha256": "5acb998075d9601aee9c6ff3e49de696ac03cafa26e040169cde26644ac5754c",
+   "shape": [
+    112,
+    112,
+    3
+   ]
+  },
+  "bd_icon_A67.npz": {
+   "nguon": "go-xoay/logo_A67.npz",
+   "nguon_sha256": "fec17b579b62376c3fb8afb24cf8244f8094237b7a7f891b0f66dc70cf232dc6",
+   "noi_dung_sha": "3709eaf98dc84f001bca916b988bf38cc7a2585c5ca96c4be50ab318c3e6f50e",
+   "sha256": "92628895e076540ae910ff2093a156faf764e33caa61fe1bc7dfae0891427452",
+   "shape": [
+    112,
+    112,
+    3
+   ]
+  },
+  "bd_icon_A67_B3.npz": {
+   "nguon": "test-B/b3b7/logo_B3_v4.npz",
+   "nguon_sha256": "d9268c717d4c0f9213f9dc5a244d935847ce5762d04b00d5d84d963511c71b04",
+   "noi_dung_sha": "92914f25ea96b24232bb84241ec7962755c2dacd815015c8f4c1dffc5d763cf9",
+   "sha256": "4fe6603cea2e45eac2fb0b44385e48fcd60f0039d0a3fd38611e311fb0cecd64",
+   "shape": [
+    112,
+    112,
+    3
+   ]
+  },
+  "k_ho1.json": {
+   "nguon": "ho1/k_ho1.json",
+   "nguon_sha256": "bd1d20b8ca1b1dc92d112da05b2aa2ebda1980bec13bc8e033e3420e822e69ba",
+   "sha256": "bd1d20b8ca1b1dc92d112da05b2aa2ebda1980bec13bc8e033e3420e822e69ba"
+  }
+ }
+}
