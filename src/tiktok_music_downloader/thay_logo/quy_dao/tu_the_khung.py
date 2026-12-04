@@ -1,0 +1,35 @@
+"""Tư thế logo cũ từng khung của video, từ kết quả NHẬN (`best`: bien_the, pha, quay [+w, g0]) — cùng công thức bộ nhận `nhan.nhan`.
+
+Chỉ số bảng = khung × fps_goc/fps + pha (nội suy khi lẻ, `nhan.tu_the`); chiều quay ±1 nhân góc bảng; `quay` tự do: góc = g0 + w·khung
+(w độ/khung, khung = chỉ số THÔ — đúng cách bộ nhận chấm). Khung không có tư thế hữu hạn (NaN ho1/outro) ⇒ hàng NaN ⇒ render giữ nguyên điểm ảnh.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+from .nhan import bien_the, tu_the
+
+
+def tu_the_khung(best: dict, n: int, fps: float) -> np.ndarray:
+    """(n, 3) float: (cx, cy, góc) KHỔ CHUẨN 720×1280 cho khung 0..n-1. Biến thể lạ / fps ≤ 0 ⇒ ValueError."""
+    if fps <= 0 or n <= 0:
+        raise ValueError(f"n={n}, fps={fps} không hợp lệ")
+    ban = {x[0]: x for x in bien_the()}
+    x = ban.get(best["bien_the"])
+    if x is None:
+        raise ValueError(f"biến thể quỹ đạo lạ: {best['bien_the']!r}")
+    bang, fps_goc = x[4], x[7]
+    ks = np.arange(n, dtype=float) * (fps_goc / fps)
+    t = ks + int(best["pha"])  # pha o = dịch chỉ số bảng
+    p = np.array(tu_the(bang, t)[0], float)
+    if isinstance(bang, np.ndarray) and not np.allclose(t, np.rint(t)):
+        # khác fps ⇒ chỉ số lẻ: `tu_the` nội suy góc tuyến tính, sai khi góc vòng qua 0°/360° (0,9 ↔ 357 ⇒ 298°); ở đây nội suy theo cung ngắn
+        t0, nb = np.floor(t).astype(int), len(bang)
+        g0, g1 = bang[t0 % nb, 2], bang[(t0 + 1) % nb, 2]
+        p[:, 2] = g0 + (t - t0) * ((g1 - g0 + 180.0) % 360.0 - 180.0)
+    q = best.get("quay")
+    if q == "quay":
+        p[:, 2] = float(best["g0"]) + float(best["w"]) * np.arange(n)
+    elif q in ("+1", "-1"):
+        p[:, 2] *= int(q)
+    return p
