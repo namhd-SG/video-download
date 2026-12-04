@@ -39,6 +39,12 @@ def test_a4_nhan_theo_quy_dao_elip_a4_du_logo_khac_ten():
     assert _q("khop", _best("khac", "elip_a4")).quyet_dinh == "cho_nguoi"
 
 
+def test_a4_mien_tay_van_kiem_cho_nguoi():  # ĐP Q1 chốt (b) 04/12: làm lại khoanh tay trên A4 vẫn kiểm, chưa đủ 3 vùng ⇒ cho_nguoi
+    r = _q("khop", A4, mien_tay=True)
+    assert (r.quyet_dinh, r.ly_do) == ("cho_nguoi", "a4_chua_du_logo")
+    assert _q("ngoai_allowlist", A4, mien_tay=True, box_tay=True).quyet_dinh == "cho_nguoi"
+
+
 def test_a4_cong_truoc_ngan_sach_va_cac_luat_khac():
     r = _q("khop", A4, con_lai_giay=0.0, vet_cu=True, box_tay=True)
     assert (r.quyet_dinh, r.ly_do) == ("cho_nguoi", "a4_chua_du_logo")
@@ -165,6 +171,21 @@ def test_xu_ly_a4_cho_nguoi_khong_chay_loi_khong_ghi_file(clip_file, tmp_path, m
     assert v["qd_trang_thai"] == "khop" and v["giay_xu_ly"] is not None and "a4_chua_du_logo" in v["loi_text"]
     assert conn.execute("SELECT count(*) FROM tl_box_moi WHERE video_id=?", (kq["video_log_id"],)).fetchone()[0] == 5
     assert cv2.imread(v["duong_dan_truoc"]) is not None and v["duong_dan_sau"] is None  # vẫn có truoc.jpg
+
+
+@pytestmark_xl
+def test_xu_ly_mien_tay_a4_van_goi_bo_nhan_va_cho_nguoi(clip_file, tmp_path, monkeypatch):  # ĐP Q1 (b)
+    clip, p = clip_file
+    monkeypatch.setenv(quy_dao.TEN_CO, "bat")
+    goi = []
+    monkeypatch.setattr(quy_dao, "danh_gia_bong", lambda v, boxes=(): goi.append(1) or _cot("icon_A4", "elip_a4"))
+    monkeypatch.setattr(xu_ly_video, "chay_loi", lambda *a, **k: pytest.fail("A4 mien_tay không được chạy lõi v2"))
+    monkeypatch.setattr(xu_ly_video.render, "render_video", lambda *a, **k: pytest.fail("không render"))
+    conn = nhat_ky.mo(tmp_path / "log.db")
+    kq = xu_ly_video.xu_ly(str(p), clip.box_moi(khung=(5, 12, 20, 28, 35)), str(tmp_path / "ra.mp4"), conn, tmp_path / "f",
+                           nguon_video="drive:a4", ffmpeg=FFMPEG, mien_tay=True)
+    assert goi == [1] and (kq["trang_thai"], kq["dau_ra"]) == ("cho_nguoi", None) and "a4_chua_du_logo" in kq["ly_do"]
+    assert not (tmp_path / "ra.mp4").exists()
 
 
 @pytest.mark.parametrize("tt,logo,qd", [("khop", "ho1", "ho1"), ("khong_khop", "icon_A4", "elip_a4"), ("ngoai_pham_vi_kho", "ho1", "ho1")])
