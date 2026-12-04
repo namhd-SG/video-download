@@ -34,7 +34,9 @@ def test_chon_ket_qua_luat_va_allowlist():
     assert quy_dao.chon_ket_qua({"a": _m("ho1", "ho1", 15.9, 0.25)})["trang_thai"] == "khong_khop"
     assert quy_dao.chon_ket_qua({"a": _m("ho1", "ho1", 30.0, 0.09)})["trang_thai"] == "khong_khop"
     assert quy_dao.chon_ket_qua({"a": _m("ho2", "elip_5s", 80.0, 0.45)})["trang_thai"] == "ngoai_allowlist"
-    assert quy_dao.chon_ket_qua({"a": _m("icon_A4", "elip_a4", 40.0, 0.3)})["trang_thai"] == "ngoai_allowlist"
+    # A4 vào allowlist từ 04/12 (USER-CHỐT); ho2 vẫn ngoài
+    assert quy_dao.chon_ket_qua({"a": _m("icon_A4", "elip_a4", 40.0, 0.3)})["trang_thai"] == "khop"
+    assert quy_dao.chon_ket_qua({"a": _m("ho2", "elip_5s", 40.0, 0.3)})["trang_thai"] == "ngoai_allowlist"
 
 
 def test_danh_gia_bong_khong_nem_loi(monkeypatch, tmp_path):
