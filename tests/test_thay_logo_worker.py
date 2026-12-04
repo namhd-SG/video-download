@@ -213,7 +213,7 @@ def test_tat_co_tran_ke_ca_khi_tien_trinh_con_LO_SIGTERM_va_co_chau(worker, tmp_
         if pid_chau.exists() and pid_chau.read_text():
             break
         time.sleep(0.05)
-    worker._con = con
+    worker.cons.dang_ky(con)
     t = time.time()
     worker.stop(timeout=5)
     assert time.time() - t < 12
@@ -610,11 +610,11 @@ def test_nhanh_cho_nguoi_giu_video_roi_dung_anh_soi_tu_ban_goc(worker, monkeypat
         class Con:
             def communicate(self, timeout=None):
                 return json.dumps({"trang_thai": "cho_nguoi", "video_log_id": 77}) + "\n", ""
-        worker._con = Con()
+        con_gia = Con()
         giu, dung = [], []
         monkeypatch.setattr(tw.khoanh, "giu_video", lambda data, vlid, goc, ra: giu.append((vlid, ra)))
         monkeypatch.setattr(tw.soi_nhanh, "dung_cho_video", lambda c, data, vlid, tt, ff: dung.append((vlid, tt)) or True)
-        worker._ket_thuc_con(conn, r, None, None, 5)
+        worker._ket_thuc_con(conn, r, None, None, 5, con_gia)
     finally:
         conn.close()
     assert _trang_thai(worker, vid)["trang_thai"] == "cho_nguoi"
