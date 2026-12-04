@@ -174,12 +174,14 @@
 
     const thanh = el("div", "st-duyet-thanh");
     thanh.append(el("span", "muted", `${xong.length} video đã thay · ${choDuyet.length} chờ duyệt · ${daDat.length} đạt`));
+    const nhom = el("span", "st-pill-nhom");  // giữ "Trước" và "Sau" cùng dòng khi thanh xuống dòng (khổ hẹp)
     for (const [sau, ten] of [[false, "Trước"], [true, "Sau"]]) {
       const p = el("button", "st-pill" + (xemSau === sau ? " on" : ""), ten); p.type = "button";
       p.setAttribute("aria-pressed", String(xemSau === sau));
       p.addEventListener("click", () => { xemSau = sau; veDuyet(); });
-      thanh.append(p);
+      nhom.append(p);
     }
+    thanh.append(nhom);
     hop.append(thanh);
     if (!xong.length) { hop.append(el("p", "muted", "Chưa có video nào thay xong để duyệt.")); return; }
     const luoi = el("div", "st-duyet-luoi");

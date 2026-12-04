@@ -67,6 +67,7 @@
   font-weight: 600; text-decoration: none; display: inline-flex; align-items: center; }
 .st-duyet-thanh { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .st-duyet-thanh .muted { margin-right: auto; font-size: .86rem; }
+.st-pill-nhom { display: inline-flex; gap: 8px; flex: none; }
 .st-pill { min-height: 34px; padding: 0 14px; border-radius: var(--r-pill); border: 1px solid var(--border-strong);
   background: var(--surface); color: var(--text); cursor: pointer; font: inherit; font-size: .84rem; font-weight: 600; }
 .st-pill.on { background: var(--spot); color: var(--on-spot); border-color: var(--spot); }
