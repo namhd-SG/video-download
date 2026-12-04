@@ -7,6 +7,8 @@ Một luồng nền; mỗi lượt:
      < 1 GiB ⇒ cũng không.
   4. Pha 2 (nặng): video `cho_agy` đã có toạ độ ⇒ tiến trình con `nice -n 10` (`chay_mot_video`) có trần thời gian ⇒ tải file ra
      lên Drive ⇒ `xong` | `cho_nguoi` | `loi`. Video gốc không bao giờ bị sửa.
+  5. Song song (`thay_logo_worker_song_song`): pha 2/2b có thể chạy NHIỀU con cùng lúc (4 khi máy rảnh / 2 khi bận theo env; mặc định 1/1 =
+     như trên, một con tại chỗ). Số khe tính lại trước MỖI con; con đang chạy không bị giết khi máy bận.
 Tải về / tải lên được TIÊM (`tai_ve`, `tai_len`) để test không cần Drive.
 """
 from __future__ import annotations
@@ -28,6 +30,7 @@ from typing import Callable
 from tiktok_music_downloader.thay_logo import ap_vao_bo, canh_relay, hang_doi, nhat_ky, nhip_relay, tai_len_phien, tu_ap_vao_bo
 from tiktok_music_downloader.thay_logo import de_khi_biet_bat, khoanh, lam_lai, soi_nhanh
 from tiktok_music_downloader.thay_logo.hop_thu import HopThu
+from web import thay_logo_worker_song_song as song_song
 
 # `hoc_mau_agy` / `nguon_khung` cần OpenCV. `web/app.py` import file này lúc khởi động, nên OpenCV chỉ được nạp KHI tính năng bật
 # (`_cv`): máy chưa cài opencv vẫn chạy Video Desk bình thường — tính năng đơn giản là không dựng được (log lý do).
@@ -116,11 +119,7 @@ def ram_du() -> bool:
     return free >= RAM_RONG_MIEN_SWAP_PCT or swap_tong == 0 or swap_trong >= SWAP_TRONG_TOI_THIEU_MB
 
 
-def _gui_nhom(con: subprocess.Popen, sig) -> None:
-    try:
-        os.killpg(con.pid, sig)
-    except ProcessLookupError:
-        pass
+_gui_nhom = song_song.gui_nhom  # tên cũ (pha 2b + test dùng)
 
 
 class ThayLogoWorker:
@@ -137,7 +136,7 @@ class ThayLogoWorker:
         self.nghi, self.tran_dia_gb = nghi_giay, tran_dia_gb
         self._dung = threading.Event()
         self._thread: threading.Thread | None = None
-        self._con: subprocess.Popen | None = None
+        self.cons = song_song.QuanLyCon(self._dung)  # mọi tiến trình con pha nặng + thread giữ chúng
         self._lan_cuoi = "chua_chay"
         self.relay_bind = relay_bind
         self.relay = None
@@ -220,15 +219,8 @@ class ThayLogoWorker:
         self._dung.set()
         if self.relay is not None:
             self.relay.stop()
-        con = self._con
-        if con is not None and con.poll() is None:
-            # Cả NHÓM tiến trình (tiến trình con + ffmpeg cháu nó sinh): giết riêng tiến trình con thì ffmpeg thành mồ côi.
-            _gui_nhom(con, signal.SIGTERM)
-            try:
-                con.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                _gui_nhom(con, signal.SIGKILL)
-                con.wait(timeout=5)
+        # MỌI tiến trình con: cả NHÓM (con + ffmpeg cháu nó sinh) bị TERM, KILL nếu quá hạn; rồi join thread khe.
+        self.cons.dung_tat_ca(timeout)
         if self._thread is not None:
             self._thread.join(timeout=timeout)
         if self._thread_don_phien is not None:
@@ -238,7 +230,7 @@ class ThayLogoWorker:
         conn = self._mo()
         try:
             return {"song": bool(self._thread and self._thread.is_alive()), "luot_cuoi": self._lan_cuoi,
-                    "relay_mo": self.relay is not None,
+                    "relay_mo": self.relay is not None, "con_dang_chay": self.cons.so_luong(),
                     "cho_agy_cu_nhat_giay": hang_doi.tuoi_cho_agy_cu_nhat(conn)}
         finally:
             conn.close()
@@ -333,6 +325,9 @@ class ThayLogoWorker:
     def ram_du(self) -> bool:
         return ram_du()
 
+    def co_job_tai(self) -> bool:
+        return co_job_tai_dang_chay(self.jobs_db)
+
     def dia_trong_gb(self) -> float:
         return shutil.disk_usage(self.data).free / 1e9
 
@@ -346,15 +341,44 @@ class ThayLogoWorker:
             self._don_dinh_ky(conn)
             self._quet_cho_agy(conn)
             self._pha_1(conn)
-            if not self.ram_du():
-                return "cho_ram"
+            return self._pha_nang(conn)
+        finally:
+            conn.close()
+
+    def _pha_nang(self, conn) -> str:
+        """Pha 2 rồi 2b. Cổng + số khe tính lại trước MỖI con. Một khe (1/1, mặc định): một con TẠI CHỖ rồi thôi — đúng hành vi cũ;
+        nhiều khe: mở con (thread riêng) tới khi đầy khe hoặc hết việc, rồi quay lại nhịp (pha 1 vẫn chạy trong lúc con chạy)."""
+        nhieu, kq, da_mo = song_song.nhieu_khe(), "ranh", 0
+        while True:
+            so, ly_do = song_song.tinh_so_khe(self)
+            song_song.ghi_log_khe(self, so, ly_do)
+            if so == 0:
+                return "da_xu_ly" if da_mo else ("nhuong_lane_tai" if ly_do == "gate_tai" else "cho_ram")
+            if self.cons.so_luong() >= so:  # đã đầy khe (kể cả khi vừa hạ cấu hình): KHÔNG giết con nào, chỉ không mở thêm
+                return "da_xu_ly" if da_mo else "day_khe"
             kq = self._pha_2(conn)
             if kq == "ranh" and lam_lai.khoanh_chay_lai_bat():  # pha 2b: máy làm lại với chỗ đã khoanh (chỉ khi pha 2 rảnh)
                 from web import thay_logo_lam_lai_worker
-                return thay_logo_lam_lai_worker.pha_2b(self, conn)
-            return kq
-        finally:
-            conn.close()
+                kq = thay_logo_lam_lai_worker.pha_2b(self, conn)
+            if kq == "ranh":
+                return "da_xu_ly" if da_mo else "ranh"
+            da_mo += 1
+            if not nhieu:
+                return kq
+
+    def chay_khe(self, ten: str, ham: Callable[[sqlite3.Connection], None], conn) -> None:
+        """Chạy `ham(conn)`: tại chỗ khi cấu hình 1/1 (đúng cũ); ngược lại ở thread riêng với KẾT NỐI RIÊNG (không dùng chung `conn`)."""
+        if not song_song.nhieu_khe():
+            ham(conn)
+            return
+
+        def trong_thread() -> None:
+            c = self._mo()
+            try:
+                ham(c)
+            finally:
+                c.close()
+        self.cons.giao(ten, trong_thread)
 
     def _don_dinh_ky(self, conn) -> None:
         if time.time() - self._don_luc >= CHU_KY_DON_GIAY:
@@ -449,10 +473,22 @@ class ThayLogoWorker:
                 log.warning("thay logo: video %s không chạy pha 2 được (%s): %s", r["id"], type(e).__name__, e)
                 self._ket_thuc(conn, r["id"], "loi", loi_text="Máy không xử lý tiếp được video này.")
                 continue
-            hang_doi.dat(conn, r["id"], "dang_chay")
-            self._chay_con(conn, r, ts, boxes, man_ket)
+            if not song_song.nhan_viec(conn, r["id"], "cho_agy", "dang_chay"):  # nguyên tử: khe khác đã lấy dòng này ⇒ bỏ qua
+                continue
+            self.chay_khe(f"v{r['id']}", lambda c, r=r, ts=ts, b=boxes, m=man_ket: self._chay_con_an_toan(c, r, ts, b, m), conn)
             return "da_xu_ly"
         return "ranh"
+
+    def _chay_con_an_toan(self, conn, r, ts, boxes, man_ket) -> None:
+        """Ở thread khe: lỗi ngoài dự kiến ⇒ đánh `loi` (không để dòng kẹt `dang_chay` tới lần khởi động sau). Tại chỗ (1/1): ném như cũ."""
+        if not song_song.nhieu_khe():
+            self._chay_con(conn, r, ts, boxes, man_ket)
+            return
+        try:
+            self._chay_con(conn, r, ts, boxes, man_ket)
+        except Exception:  # noqa: BLE001
+            log.exception("thay logo: video %s lỗi ở pha 2", r["id"])
+            self._ket_thuc(conn, r["id"], "loi", loi_text="Xử lý video bị lỗi.")
 
     def _chay_con(self, conn, r, nguon, boxes, man_ket) -> None:
         d = self._scratch(r["id"])
@@ -463,8 +499,9 @@ class ThayLogoWorker:
                "--files", str(self.data / "thay_logo"), "--nguon-video", r["nguon"], "--ffmpeg", self.ffmpeg,
                "--job-id", str(r["job_id"])] + ([] if man_ket is None else ["--man-ket", "1" if man_ket else "0"])
         tran = max(TRAN_GIAY_MIN, HE_SO_TRAN_GIAY * nguon.so_khung / (nguon.fps or 30.0))
-        self._con = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
-        self._ket_thuc_con(conn, r, d, ra, tran)
+        con = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        self.cons.dang_ky(con)
+        self._ket_thuc_con(conn, r, d, ra, tran, con)
 
     def _giu_video(self, r, video_log_id, ra) -> bool:
         """Giữ video gốc (+ bản ra) cho người xem lại / khoanh — dời ra khỏi scratch TRƯỚC `_ket_thuc` (hàm đó dọn scratch ở mọi nhánh).
@@ -491,16 +528,16 @@ class ThayLogoWorker:
                  time.monotonic() - bat_dau)
         return ok
 
-    def _ket_thuc_con(self, conn, r, d, ra, tran) -> None:
+    def _ket_thuc_con(self, conn, r, d, ra, tran, con) -> None:
         try:
-            out, err = self._con.communicate(timeout=tran)
+            out, err = con.communicate(timeout=tran)  # trần thời gian tính RIÊNG cho từng con
         except subprocess.TimeoutExpired:
-            _gui_nhom(self._con, signal.SIGKILL)
-            self._con.communicate()
+            _gui_nhom(con, signal.SIGKILL)
+            con.communicate()
             self._ket_thuc(conn, r["id"], "loi", loi_text="Xử lý quá lâu nên đã dừng.")
             return
         finally:
-            self._con = None
+            self.cons.huy(con)
         if self._dung.is_set():  # bị TERM vì tắt máy chủ ⇒ để nguyên `dang_chay`, quét khởi động lần sau làm lại
             return
         try:
@@ -533,16 +570,22 @@ class ThayLogoWorker:
 
 
 # ---------------------------------------------------------------- dựng từ cấu hình máy (app.py gọi)
+# Nhiều khe cùng tải lên MỘT bộ: hai bên cùng thấy "bộ chưa có thư mục ra" rồi cùng tạo ⇒ trùng thư mục Drive. Khoá bọc tìm-hoặc-tạo
+# (một tiến trình; chỉ tra DB + metadata Drive, KHÔNG bọc việc tải file lên nên các khe vẫn tải song song).
+_KHOA_THU_MUC_RA = threading.Lock()
+
+
 def thu_muc_cua_bo(log_db: Path, job_id: int, goc_id: str, drive, kiem_creative=None) -> str:
     """Id thư mục đầu ra của bộ `job_id` (tìm-hoặc-tạo). Không tra được ⇒ ném (video bị đánh `loi`), KHÔNG rơi về thư mục gốc."""
     from tiktok_music_downloader.thay_logo import thu_muc_bo
 
-    conn = nhat_ky.mo(log_db)
-    try:
-        hang_doi.khoi_tao(conn)
-        return thu_muc_bo.tim_hoac_tao(conn, job_id, goc_id, drive, kiem_creative)
-    finally:
-        conn.close()
+    with _KHOA_THU_MUC_RA:
+        conn = nhat_ky.mo(log_db)
+        try:
+            hang_doi.khoi_tao(conn)
+            return thu_muc_bo.tim_hoac_tao(conn, job_id, goc_id, drive, kiem_creative)
+        finally:
+            conn.close()
 
 
 ENV_BAT, ENV_THU_MUC_RA = "THAY_LOGO_BAT", "THAY_LOGO_DRIVE_THU_MUC_RA"

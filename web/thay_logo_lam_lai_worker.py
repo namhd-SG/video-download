@@ -60,6 +60,11 @@ def pha_2b(w, conn) -> str:
     if nhan != 1:
         return "ranh"
     ca = lam_lai.doc_ca(conn, r["video_log_id"])  # CHỤP lúc nhặt: ca thêm sau không bị đánh da_sua oan
+    w.chay_khe(f"lam-lai-{r['id']}", lambda c: _lam_mot(w, c, r, ca), conn)  # 1/1: tại chỗ; nhiều khe: thread riêng + kết nối riêng
+    return "da_lam_lai"
+
+
+def _lam_mot(w, conn, r, ca) -> None:
     scratch = w.data / "thay_logo_scratch" / f"{TIEN_TO_SCRATCH}{r['id']}"
     try:
         _chay(w, conn, r, ca, scratch)
@@ -75,7 +80,6 @@ def pha_2b(w, conn) -> str:
         _truot(conn, r["id"], "loi_may")
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-    return "da_lam_lai"
 
 
 def _goc(w, r, vid_cu, scratch: Path) -> Path:
@@ -126,15 +130,16 @@ def _chay(w, conn, r, ca, scratch: Path) -> None:
            "--nguon-video", r["nguon"], "--ffmpeg", w.ffmpeg, "--job-id", str(r["job_id"]), "--mien-tay"]
     cmd += [] if man_ket is None else ["--man-ket", "1" if man_ket else "0"]
     tran = max(tw.TRAN_GIAY_MIN, tw.HE_SO_TRAN_GIAY * _giay(r, t))
-    w._con = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    con = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+    w.cons.dang_ky(con)
     try:
-        out, err = w._con.communicate(timeout=tran)
+        out, err = con.communicate(timeout=tran)  # trần riêng từng con
     except subprocess.TimeoutExpired:
-        tw._gui_nhom(w._con, signal.SIGKILL)
-        w._con.communicate()
+        tw._gui_nhom(con, signal.SIGKILL)
+        con.communicate()
         raise _Truot("qua_lau") from None
     finally:
-        w._con = None
+        w.cons.huy(con)
     if w._dung.is_set():  # tắt máy chủ giữa chừng ⇒ để nguyên `lam_lai_dang_luc`, boot lần sau đếm lần thử và làm lại
         return
     try:
