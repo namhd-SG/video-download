@@ -158,6 +158,17 @@ def test_cong_dia_khong_nhat_viec(worker, monkeypatch):
     assert _trang_thai(worker, vid)["trang_thai"] == "cho"
 
 
+def test_don_dinh_ky_dung_phep_do_dia_cua_worker(worker, monkeypatch):
+    """Dọn video giữ để sửa phải đo đĩa bằng `dia_trong_gb` của worker (một phép đo cho cả cổng lẫn dọn). Trước đây nó tự đo
+    `shutil.disk_usage` ⇒ test làm-lại đỏ khi ổ tmp máy dev < 20GB (dọn xoá gốc kết quả cũ dù test đã mock đĩa 999GB)."""
+    goi = {}
+    monkeypatch.setattr(tw.khoanh, "don_video_sua", lambda conn, data, **k: goi.update(k) or {})
+    monkeypatch.setattr(worker, "dia_trong_gb", lambda: 999.0)
+    worker._don_luc = 0
+    worker._don_dinh_ky(worker._mo())
+    assert goi["dia_trong_gb"]() == 999.0
+
+
 def test_quet_khoi_dong_lam_lai_roi_het_luot(worker):
     vid = _tao(worker)
     conn = worker._mo()
