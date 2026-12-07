@@ -30,11 +30,14 @@ TI_MAU = 0.15                    # mẫu "có màu" khi độ lệch chuẩn T(C
 # k_hat (hệ số khớp biên độ) của logo thật 74/90/91 = 1,01–1,16, logo đổi màu/xám ≤ 0,35, âm v25 = 0,14 ⇒ ngưỡng 0,6.
 # R2b: k_hat gộp 3 kênh vẫn lọt logo vàng/lục lam (0,61/0,82) ⇒ đòi thêm k TỪNG KÊNH (Y, Cr, Cb, không trừ TB) ≥ ngưỡng:
 # đổi màu làm lệch dấu ở ít nhất một kênh màu.
-K_HAT_MIN: dict[str, float] = {"icon_xanh_la": 0.6}
+K_HAT_MIN: dict[str, float] = {"icon_xanh_la": 0.6, "icon_lynix": 0.4}
+# Cận dưới k TỪNG KÊNH (mặc định = K_HAT_MIN của mục). Lynix (đỏ, a≈0,2, nền bận): k từng khung rất nhiễu, kênh Cb của 81 gộp 12 khung
+# chỉ 0,17 (61/100: ≥ 0,71) ⇒ chỉ đòi kênh KHÔNG ĐỔI DẤU (≥ 0,1): logo sai màu làm lệch dấu ít nhất một kênh. Đo 07/12, xem bảng trong test.
+K_KENH_MIN: dict[str, float] = {"icon_lynix": 0.1}
 # R3b: k tỉ lệ với độ đục ⇒ logo lạ ĐẬM hơn (a 0,46–1,0, kể cả sai màu) đẩy mọi k vượt cận dưới ⇒ thêm CẬN TRÊN, số phải hữu hạn.
 # Dương thật: 74/90/91 k_hat 1,06–1,16, k_kenh ≤ 1,51; 38 nền goc/v* đè logo thật k_hat ≤ 1,14, k_kenh ≤ 1,81. Lọt R3b: k_hat ≥ 1,46 hoặc kênh ≥ 2,05.
-K_HAT_MAX: dict[str, float] = {"icon_xanh_la": 1.6}
-K_KENH_MAX: dict[str, float] = {"icon_xanh_la": 2.0}
+K_HAT_MAX: dict[str, float] = {"icon_xanh_la": 1.6, "icon_lynix": 1.6}
+K_KENH_MAX: dict[str, float] = {"icon_xanh_la": 2.0, "icon_lynix": 2.0}
 R_LOI_MIN, R_MAU_MIN = 0.25, 0.10  # agy phán 04/12 18:07 (bảng hiệu chỉnh 261204-1806), vẫn TẠM: đi bong tới khi đủ ca A67 thật
 
 
@@ -111,17 +114,20 @@ def do_tren_khung(frames, ctx, poses_can, ks):
 
 
 def dat_noi_dung(so: dict) -> bool:
-    """Luật cổng (ngưỡng TẠM): đủ khung, r_loi ≥ R_LOI_MIN, k_hat ≥ K_HAT_MIN[mục] (nếu có), mẫu có màu ⇒ r_mau ≥ R_MAU_MIN."""
+    """Luật cổng (ngưỡng TẠM): đủ khung, r_loi ≥ R_LOI_MIN (NaN ⇒ không đạt), mẫu có màu ⇒ r_mau ≥ R_MAU_MIN; mục có K_HAT_MIN thêm:
+    đủ 3 k_kenh, mọi số hữu hạn, K_HAT_MIN ≤ k_hat ≤ K_HAT_MAX và K_KENH_MIN (mặc định K_HAT_MIN) ≤ mỗi k_kenh ≤ K_KENH_MAX."""
     if so.get("n_khung", 0) < KHUNG_TOI_THIEU or so.get("r_loi") is None:
         return False
-    if so["r_loi"] < R_LOI_MIN:
+    if not so["r_loi"] >= R_LOI_MIN:
         return False
-    k_min = K_HAT_MIN.get(so.get("muc_do"))
+    muc = so.get("muc_do")
+    k_min = K_HAT_MIN.get(muc)
     if k_min is not None:
         k_hat, kk = so.get("k_hat"), list(so.get("k_kenh") or [])
-        if len(kk) != 3 or any(v is None or not math.isfinite(v) or v < k_min for v in [k_hat, *kk]):  # thiếu/NaN/inf ⇒ không mở cửa
+        if len(kk) != 3 or any(v is None or not math.isfinite(v) for v in [k_hat, *kk]):  # thiếu/NaN/inf ⇒ không mở cửa
             return False
-        muc = so.get("muc_do")
+        if k_hat < k_min or min(kk) < K_KENH_MIN.get(muc, k_min):
+            return False
         if k_hat > K_HAT_MAX.get(muc, math.inf) or max(kk) > K_KENH_MAX.get(muc, math.inf):
             return False
     return not so.get("co_mau") or (so.get("r_mau") is not None and so["r_mau"] >= R_MAU_MIN)

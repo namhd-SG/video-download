@@ -177,6 +177,10 @@ def nhan(duong: str, k: int = K_SHIP, seed: int = SEED_KHUNG) -> dict:
     goc_can = {m: range(NA) if any(x[5] for x in BT if m in x[6]) else [0] for m in muc_can}
     he_so = {x[0]: (x[7] / fps if fps > 0 else 1.0) for x in BT}
     P = {x[0]: tu_the(x[4], ks * he_so[x[0]]) for x in BT}
+    for x in BT:  # màn kết không logo (thu_vien.DUOI_KET_GIAY): khung mẫu trong m khung cuối ⇒ tư thế NaN ⇒ không chấm (không pha loãng z)
+        giay = TV.DUOI_KET_GIAY.get(x[1], 0.0)
+        if giay > 0 and fps > 0:
+            P[x[0]][:, ks >= n - int(round(giay * fps)), :] = np.nan
     # A[(biến thể, mục)] = (n_o, K, NA): NCC tại vị trí dự đoán, mọi góc — vòng ngoài là KHUNG (bản đồ dùng xong bỏ)
     A = {(x[0], m): np.full(P[x[0]].shape[:2] + (NA,), np.nan, np.float32) for x in BT for m in x[6]}
     for j, kk in enumerate(ks):

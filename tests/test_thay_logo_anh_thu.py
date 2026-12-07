@@ -19,6 +19,8 @@ BEST_A3 = {"logo": "icon_A3", "muc": "icon_A3", "quy_dao": "elip_5s", "bien_the"
 BEST_A67 = {**BEST_A3, "logo": "icon_A67", "muc": "icon_A67"}
 BEST_XL = {"logo": "icon_xanh_la", "muc": "icon_xanh_la", "quy_dao": "icon_xanh_la", "bien_the": "icon_xanh_la", "quay": "+1", "pha": 0, "z": 30.0, "max": 0.3}
 BEST_THEO_MUC = {"ho1": BEST_HO1, "icon_A3": BEST_A3, "icon_A67": BEST_A67, "icon_A67_B3": BEST_B3, "icon_xanh_la": BEST_XL}
+# icon_lynix: 5 s cuối là màn kết (không thay) ⇒ clip 60 khung không có khung hợp lệ; ảnh thử Lynix ở test_thay_logo_icon_lynix.py
+MUC_CLIP_NGAN = tuple(m for m in MUC if m != "icon_lynix")
 pytestmark_ff = pytest.mark.skipif(FF is None, reason="không có ffmpeg")
 
 
@@ -54,7 +56,7 @@ def _khong_file_la(thu_muc, kq):
 
 
 # ---------------------------------------------------------------- #1 #6 #12 #13 chọn khung + cột
-@pytest.mark.parametrize("muc", MUC)
+@pytest.mark.parametrize("muc", MUC_CLIP_NGAN)
 def test_ba_cap_cung_khung_dung_cot(tmp_path, monkeypatch, muc):  # #1
     _ghi_clip(tmp_path / "g.mp4", n=60)
     da = _cap_ghi_khung(monkeypatch)
@@ -71,7 +73,7 @@ def test_ba_cap_cung_khung_dung_cot(tmp_path, monkeypatch, muc):  # #1
     assert len(da) == 3 and _khong_file_la(tmp_path / "at", kq)
 
 
-@pytest.mark.parametrize("muc", MUC)
+@pytest.mark.parametrize("muc", MUC_CLIP_NGAN)
 def test_chon_khung_huu_han_k_duong_rai_25_50_75(tmp_path, monkeypatch, muc):  # #6 #12
     n = 60
     _ghi_clip(tmp_path / "g.mp4", n=n)
