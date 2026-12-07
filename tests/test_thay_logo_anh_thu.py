@@ -17,7 +17,8 @@ from tiktok_music_downloader.thay_logo.quy_dao.tu_the_khung import tu_the_khung 
 COT = ("qd_anh_thu_duong_dan", "qd_anh_thu_ms_khung", "qd_anh_thu_uoc_giay_render", "qd_anh_thu_ly_do")
 BEST_A3 = {"logo": "icon_A3", "muc": "icon_A3", "quy_dao": "elip_5s", "bien_the": "elip_5s", "quay": "+1", "pha": 7, "z": 30.0, "max": 0.3}
 BEST_A67 = {**BEST_A3, "logo": "icon_A67", "muc": "icon_A67"}
-BEST_THEO_MUC = {"ho1": BEST_HO1, "icon_A3": BEST_A3, "icon_A67": BEST_A67, "icon_A67_B3": BEST_B3}
+BEST_XL = {"logo": "icon_xanh_la", "muc": "icon_xanh_la", "quy_dao": "icon_xanh_la", "bien_the": "icon_xanh_la", "quay": "+1", "pha": 0, "z": 30.0, "max": 0.3}
+BEST_THEO_MUC = {"ho1": BEST_HO1, "icon_A3": BEST_A3, "icon_A67": BEST_A67, "icon_A67_B3": BEST_B3, "icon_xanh_la": BEST_XL}
 pytestmark_ff = pytest.mark.skipif(FF is None, reason="không có ffmpeg")
 
 
