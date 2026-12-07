@@ -60,6 +60,11 @@ def test_tu_choi_khi_ngoai_mien_do_hoac_chi_co_man_ket(n, fps, pha):
         tu_the_khung({**BEST, "pha": pha}, n, fps)
 
 
+def test_video_chi_co_man_ket_bao_ro_ly_do():
+    with pytest.raises(ValueError, match="màn kết"):
+        tu_the_khung(BEST, 150, 30.0)
+
+
 def test_muc_khac_khong_bi_cat_duoi():
     b = {"logo": "icon_A3", "muc": "icon_A3", "quy_dao": "elip_5s", "bien_the": "elip_5s", "quay": "+1", "pha": 7}
     assert np.isfinite(tu_the_khung(b, 300, 30.0)).all()
@@ -96,7 +101,7 @@ def test_cong_noi_dung_icon_lynix():
     for v, (k, kk) in that.items():
         assert knd.dat_noi_dung({**goc, "k_hat": k, "k_kenh": kk}), v
     khong = {"kenh_doi_dau": (0.8, [1.0, 1.2, -0.3]), "k_thap": (0.2, [0.3, 0.4, 0.2]), "dam_x2": (2.0, [2.1, 1.9, 2.0]),
-             "kenh_vuot": (1.2, [2.5, 1.0, 1.0]), "nan": (float("nan"), [1.0, 1.0, 1.0]), "thieu_kenh": (1.0, [1.0, 1.0])}
+             "kenh_vuot": (1.2, [2.5, 1.0, 1.0]), "k_hat_vuot": (1.8, [1.8, 1.7, 1.9]), "nan": (float("nan"), [1.0, 1.0, 1.0]), "thieu_kenh": (1.0, [1.0, 1.0])}
     for ten, (k, kk) in khong.items():
         assert not knd.dat_noi_dung({**goc, "k_hat": k, "k_kenh": kk}), ten
     assert not knd.dat_noi_dung({**goc, "k_hat": 1.0, "k_kenh": [1.0, 1.0, 1.0], "r_loi": float("nan")})
