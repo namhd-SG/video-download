@@ -11,6 +11,8 @@ Mọi hàm ở đây KHÔNG ghi đĩa; `do_noi_dung` có thể ném — nơi g�
 """
 from __future__ import annotations
 
+import math
+
 import cv2
 import numpy as np
 
@@ -24,6 +26,15 @@ CO_LOI, VANH_TRONG, VANH_NGOAI = 6, 3, 10
 TRONG_SO = np.array([1.0, 1.5, 1.5], np.float32)  # Y, Cr, Cb
 TI_MAU = 0.15                    # mẫu "có màu" khi độ lệch chuẩn T(Cr,Cb) ≥ TI_MAU·T(Y)
 # Ngưỡng TẠM (ĐK ĐP-c7: chốt sau bảng hiệu chỉnh + agy phán + ĐP gật)
+# k_hat tối thiểu theo mục (agy R1b 07/12 Q2): _pearson trừ trung bình kênh nên logo cùng hình KHÁC MÀU vẫn đạt r_loi/r_mau;
+# k_hat (hệ số khớp biên độ) của logo thật 74/90/91 = 1,01–1,16, logo đổi màu/xám ≤ 0,35, âm v25 = 0,14 ⇒ ngưỡng 0,6.
+# R2b: k_hat gộp 3 kênh vẫn lọt logo vàng/lục lam (0,61/0,82) ⇒ đòi thêm k TỪNG KÊNH (Y, Cr, Cb, không trừ TB) ≥ ngưỡng:
+# đổi màu làm lệch dấu ở ít nhất một kênh màu.
+K_HAT_MIN: dict[str, float] = {"icon_xanh_la": 0.6}
+# R3b: k tỉ lệ với độ đục ⇒ logo lạ ĐẬM hơn (a 0,46–1,0, kể cả sai màu) đẩy mọi k vượt cận dưới ⇒ thêm CẬN TRÊN, số phải hữu hạn.
+# Dương thật: 74/90/91 k_hat 1,06–1,16, k_kenh ≤ 1,51; 38 nền goc/v* đè logo thật k_hat ≤ 1,14, k_kenh ≤ 1,81. Lọt R3b: k_hat ≥ 1,46 hoặc kênh ≥ 2,05.
+K_HAT_MAX: dict[str, float] = {"icon_xanh_la": 1.6}
+K_KENH_MAX: dict[str, float] = {"icon_xanh_la": 2.0}
 R_LOI_MIN, R_MAU_MIN = 0.25, 0.10  # agy phán 04/12 18:07 (bảng hiệu chỉnh 261204-1806), vẫn TẠM: đi bong tới khi đủ ca A67 thật
 
 
@@ -89,21 +100,30 @@ def do_tren_khung(frames, ctx, poses_can, ks):
     tT = sT.std(0)
     co_mau = bool(tT[1:].mean() >= TI_MAU * max(tT[0], 1e-6))
     k_hat = float((sD * sT).sum() / max((sT * sT).sum(), 1e-9))
+    k_kenh = (sD * sT).sum(0) / np.maximum((sT * sT).sum(0), 1e-9)  # (Y, Cr, Cb)
     du = sD - k_hat * sT
     rr = np.sort(rs)
     cat = rr[len(rr) // 5: len(rr) - len(rr) // 5] if len(rr) >= 5 else rr
     out.update(r_loi=round(_pearson(sD, sT), 4), r_mau=round(_pearson(sD[:, 1:], sT[:, 1:]), 4) if co_mau else None, co_mau=co_mau,
-               k_hat=round(k_hat, 3), rho_du=round(float(np.linalg.norm(du) / max(np.linalg.norm(sD), 1e-9)), 4),
+               k_hat=round(k_hat, 3), k_kenh=[round(float(v), 3) for v in k_kenh], rho_du=round(float(np.linalg.norm(du) / max(np.linalg.norm(sD), 1e-9)), 4),
                r_khung_tb=round(float(cat.mean()), 4))
     return out
 
 
 def dat_noi_dung(so: dict) -> bool:
-    """Luật cổng (ngưỡng TẠM): đủ khung, r_loi ≥ R_LOI_MIN, mẫu có màu ⇒ r_mau ≥ R_MAU_MIN."""
+    """Luật cổng (ngưỡng TẠM): đủ khung, r_loi ≥ R_LOI_MIN, k_hat ≥ K_HAT_MIN[mục] (nếu có), mẫu có màu ⇒ r_mau ≥ R_MAU_MIN."""
     if so.get("n_khung", 0) < KHUNG_TOI_THIEU or so.get("r_loi") is None:
         return False
     if so["r_loi"] < R_LOI_MIN:
         return False
+    k_min = K_HAT_MIN.get(so.get("muc_do"))
+    if k_min is not None:
+        k_hat, kk = so.get("k_hat"), list(so.get("k_kenh") or [])
+        if len(kk) != 3 or any(v is None or not math.isfinite(v) or v < k_min for v in [k_hat, *kk]):  # thiếu/NaN/inf ⇒ không mở cửa
+            return False
+        muc = so.get("muc_do")
+        if k_hat > K_HAT_MAX.get(muc, math.inf) or max(kk) > K_KENH_MAX.get(muc, math.inf):
+            return False
     return not so.get("co_mau") or (so.get("r_mau") is not None and so["r_mau"] >= R_MAU_MIN)
 
 

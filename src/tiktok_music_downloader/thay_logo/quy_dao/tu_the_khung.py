@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import thu_vien as TV
 from .nhan import bien_the, tu_the
 
 
@@ -21,12 +22,20 @@ def tu_the_khung(best: dict, n: int, fps: float) -> np.ndarray:
     bang, fps_goc = x[4], x[7]
     ks = np.arange(n, dtype=float) * (fps_goc / fps)
     t = ks + int(best["pha"])  # pha o = dịch chỉ số bảng
+    if x[1] in TV.BANG_DUOI_KHONG_RO:
+        # không quấn vòng `% nb`, không bỏ qua khung NaN: phần ngoài miền đo chưa biết logo ở đâu ⇒ từ chối cả video
+        huu_han = np.flatnonzero(np.isfinite(bang[:, 0]))
+        if t.min() < huu_han[0] or t.max() > huu_han[-1]:
+            raise ValueError(f"{x[1]}: khung ngoài miền quỹ đạo đã đo (chỉ số {t.min():.0f}..{t.max():.0f} ∉ {huu_han[0]}..{huu_han[-1]})")
     p = np.array(tu_the(bang, t)[0], float)
     if isinstance(bang, np.ndarray) and not np.allclose(t, np.rint(t)):
         # khác fps ⇒ chỉ số lẻ: `tu_the` nội suy góc tuyến tính, sai khi góc vòng qua 0°/360° (0,9 ↔ 357 ⇒ 298°); ở đây nội suy theo cung ngắn
         t0, nb = np.floor(t).astype(int), len(bang)
         g0, g1 = bang[t0 % nb, 2], bang[(t0 + 1) % nb, 2]
         p[:, 2] = g0 + (t - t0) * ((g1 - g0 + 180.0) % 360.0 - 180.0)
+    if x[1] in TV.BANG_DUOI_KHONG_RO and not np.isfinite(p[:, :2]).all():
+        # biên đúng mốc cuối khi chỉ số lẻ (vd 60 fps, t=507,0: nội suy 1·b[507] + 0·NaN = NaN) ⇒ vẫn là khung không biết ⇒ từ chối (agy R2b)
+        raise ValueError(f"{x[1]}: {int((~np.isfinite(p[:, :2]).all(1)).sum())} khung ngoài miền quỹ đạo đã đo")
     q = best.get("quay")
     if q == "quay":
         p[:, 2] = float(best["g0"]) + float(best["w"]) * np.arange(n)

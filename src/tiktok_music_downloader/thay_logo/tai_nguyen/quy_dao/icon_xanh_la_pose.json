@@ -1,0 +1,7 @@
+{
+ "ghi_chu": "Duong bay icon vuong xanh la mo (115px): gap khuc qua cac goc hop tam, theo SO KHUNG tu khung 0 (cung pha o 74/90/91, fps 30). Khop 2026-12-07: rmse 1,5 px tren 623 khung diem cao. Khung > T[-1] khong biet = NaN.",
+ "fps_goc": 30.0,
+ "T": [0, 112, 183, 291, 402, 507],
+ "diem": [[57.5, 1222.5], [662.5, 57.5], [57.5, 57.5], [662.5, 1222.5], [662.5, 57.5], [57.5, 1222.5]],
+ "nb": 900
+}
