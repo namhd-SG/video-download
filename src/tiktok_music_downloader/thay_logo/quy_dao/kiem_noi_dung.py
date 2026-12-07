@@ -26,6 +26,8 @@ TI_MAU = 0.15                    # mẫu "có màu" khi độ lệch chuẩn T(C
 # Ngưỡng TẠM (ĐK ĐP-c7: chốt sau bảng hiệu chỉnh + agy phán + ĐP gật)
 # k_hat tối thiểu theo mục (agy R1b 07/12 Q2): _pearson trừ trung bình kênh nên logo cùng hình KHÁC MÀU vẫn đạt r_loi/r_mau;
 # k_hat (hệ số khớp biên độ) của logo thật 74/90/91 = 1,01–1,16, logo đổi màu/xám ≤ 0,35, âm v25 = 0,14 ⇒ ngưỡng 0,6.
+# R2b: k_hat gộp 3 kênh vẫn lọt logo vàng/lục lam (0,61/0,82) ⇒ đòi thêm k TỪNG KÊNH (Y, Cr, Cb, không trừ TB) ≥ ngưỡng:
+# đổi màu làm lệch dấu ở ít nhất một kênh màu.
 K_HAT_MIN: dict[str, float] = {"icon_xanh_la": 0.6}
 R_LOI_MIN, R_MAU_MIN = 0.25, 0.10  # agy phán 04/12 18:07 (bảng hiệu chỉnh 261204-1806), vẫn TẠM: đi bong tới khi đủ ca A67 thật
 
@@ -92,11 +94,12 @@ def do_tren_khung(frames, ctx, poses_can, ks):
     tT = sT.std(0)
     co_mau = bool(tT[1:].mean() >= TI_MAU * max(tT[0], 1e-6))
     k_hat = float((sD * sT).sum() / max((sT * sT).sum(), 1e-9))
+    k_kenh = (sD * sT).sum(0) / np.maximum((sT * sT).sum(0), 1e-9)  # (Y, Cr, Cb)
     du = sD - k_hat * sT
     rr = np.sort(rs)
     cat = rr[len(rr) // 5: len(rr) - len(rr) // 5] if len(rr) >= 5 else rr
     out.update(r_loi=round(_pearson(sD, sT), 4), r_mau=round(_pearson(sD[:, 1:], sT[:, 1:]), 4) if co_mau else None, co_mau=co_mau,
-               k_hat=round(k_hat, 3), rho_du=round(float(np.linalg.norm(du) / max(np.linalg.norm(sD), 1e-9)), 4),
+               k_hat=round(k_hat, 3), k_kenh=[round(float(v), 3) for v in k_kenh], rho_du=round(float(np.linalg.norm(du) / max(np.linalg.norm(sD), 1e-9)), 4),
                r_khung_tb=round(float(cat.mean()), 4))
     return out
 
@@ -108,8 +111,10 @@ def dat_noi_dung(so: dict) -> bool:
     if so["r_loi"] < R_LOI_MIN:
         return False
     k_min = K_HAT_MIN.get(so.get("muc_do"))
-    if k_min is not None and (so.get("k_hat") is None or so["k_hat"] < k_min):
-        return False
+    if k_min is not None:
+        kk = [so.get("k_hat")] + list(so.get("k_kenh") or [None])
+        if len(kk) < 4 or any(v is None or v < k_min for v in kk):  # thiếu số đo ⇒ không mở cửa
+            return False
     return not so.get("co_mau") or (so.get("r_mau") is not None and so["r_mau"] >= R_MAU_MIN)
 
 

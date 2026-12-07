@@ -33,6 +33,9 @@ def tu_the_khung(best: dict, n: int, fps: float) -> np.ndarray:
         t0, nb = np.floor(t).astype(int), len(bang)
         g0, g1 = bang[t0 % nb, 2], bang[(t0 + 1) % nb, 2]
         p[:, 2] = g0 + (t - t0) * ((g1 - g0 + 180.0) % 360.0 - 180.0)
+    if x[1] in TV.BANG_DUOI_KHONG_RO and not np.isfinite(p[:, :2]).all():
+        # biên đúng mốc cuối khi chỉ số lẻ (vd 60 fps, t=507,0: nội suy 1·b[507] + 0·NaN = NaN) ⇒ vẫn là khung không biết ⇒ từ chối (agy R2b)
+        raise ValueError(f"{x[1]}: {int((~np.isfinite(p[:, :2]).all(1)).sum())} khung ngoài miền quỹ đạo đã đo")
     q = best.get("quay")
     if q == "quay":
         p[:, 2] = float(best["g0"]) + float(best["w"]) * np.arange(n)

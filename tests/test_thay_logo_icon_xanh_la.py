@@ -65,7 +65,7 @@ def test_tu_the_khung_pha_0_va_doi_fps():
 
 
 
-@pytest.mark.parametrize("n,fps,pha", [(509, 30.0, 0), (600, 30.0, 0), (960, 30.0, 0), (1000, 30.0, 0), (479, 25.0, 0), (450, 30.0, 90)])
+@pytest.mark.parametrize("n,fps,pha", [(509, 30.0, 0), (600, 30.0, 0), (960, 30.0, 0), (1000, 30.0, 0), (479, 25.0, 0), (450, 30.0, 90), (1015, 60.0, 0)])
 def test_tu_the_khung_tu_choi_khi_ngoai_mien_do(n, fps, pha):
     """agy R1b Q1: khung vượt T[-1]=507 (video dài, fps thấp, pha lệch) ⇒ ValueError, không bỏ qua NaN (lộ logo cũ mà báo xong)
     và không quấn vòng `% nb` (đè sai chỗ ở khung ≥ 900). ValueError ⇒ cổng nội dung không đạt + render rơi v2."""
@@ -80,15 +80,28 @@ def test_tu_the_khung_ho1_van_giu_nan_la_logo_tat():
     assert tu_the_khung(b, 2000, 25.0).shape == (2000, 3)
 
 
-def test_cong_noi_dung_icon_xanh_la_doi_k_hat():
-    """agy R1b Q2: logo cùng hình khác màu đạt r_loi/r_mau nhưng k_hat ≤ 0,35 ⇒ không đạt; logo thật k_hat ≈ 1,0–1,16 ⇒ đạt.
-    Mục khác không bị ngưỡng k_hat (giữ hành vi cũ)."""
-    goc = dict(n_khung=12, r_loi=0.64, r_mau=0.34, co_mau=True)
-    assert not knd.dat_noi_dung({**goc, "k_hat": -0.07, "muc_do": MUC})   # đũa thần đỏ
-    assert not knd.dat_noi_dung({**goc, "k_hat": 0.354, "muc_do": MUC})   # đũa thần xám
-    assert not knd.dat_noi_dung({**goc, "muc_do": MUC})                   # thiếu k_hat ⇒ không mở cửa
-    assert knd.dat_noi_dung({**goc, "k_hat": 1.013, "muc_do": MUC})
-    assert knd.dat_noi_dung({**goc, "k_hat": -0.07, "muc_do": "icon_A3"})
+def test_cong_noi_dung_icon_xanh_la_doi_k_hat_va_k_tung_kenh():
+    """agy R1b/R2b Q2: logo cùng hình khác màu đạt r_loi/r_mau; k_hat gộp lọt vàng/lục lam ⇒ đòi k_hat VÀ k từng kênh (Y,Cr,Cb) ≥ 0,6.
+    Số đo thật (v25 nền thật + 3 video prod, 07/12). Mục khác không bị ngưỡng k (giữ hành vi cũ)."""
+    goc = dict(n_khung=12, r_loi=0.7, r_mau=0.5, co_mau=True, muc_do=MUC)
+    gia = {"do": (-0.107, [1.096, -0.701, 0.566]), "xanh_duong": (-0.033, [0.578, 0.279, -1.708]), "xam": (0.234, [1.025, 0.111, -0.238]),
+           "vang": (0.621, [1.905, -0.022, 1.352]), "luc_lam": (0.821, [1.704, 0.978, -0.637])}
+    for ten, (k, kk) in gia.items():
+        assert not knd.dat_noi_dung({**goc, "k_hat": k, "k_kenh": kk}), ten
+    that = {74: (1.061, [1.111, 0.982, 0.994]), 90: (1.068, [1.219, 0.872, 1.223]), 91: (1.164, [1.509, 0.898, 0.923])}
+    for v, (k, kk) in that.items():
+        assert knd.dat_noi_dung({**goc, "k_hat": k, "k_kenh": kk}), v
+    assert not knd.dat_noi_dung({**goc, "k_hat": 1.0})                     # thiếu k_kenh ⇒ không mở cửa
+    assert not knd.dat_noi_dung({**goc, "k_kenh": [1.0, 1.0, 1.0]})       # thiếu k_hat ⇒ không mở cửa
+    assert knd.dat_noi_dung({**goc, "k_hat": -0.07, "k_kenh": [1.0, -0.7, 0.5], "muc_do": "icon_A3"})
+
+
+def test_do_tren_khung_tra_k_tung_kenh():
+    ctx = BoiCanh(MUC)
+    cs = [(150 + 40 * i, 300 + 60 * i) for i in range(8)]
+    frames = [_khung_co_logo(ctx.bd, cx, cy, seed=i)[0] for i, (cx, cy) in enumerate(cs)]
+    so = knd.do_tren_khung(frames, ctx, [(float(cx), float(cy), 0.0) for cx, cy in cs], [1.0] * 8)
+    assert len(so["k_kenh"]) == 3 and min(so["k_kenh"]) >= knd.K_HAT_MIN[MUC]
 
 
 def test_nap_tai_nguyen_ban_do_va_logo_thu_vien():
