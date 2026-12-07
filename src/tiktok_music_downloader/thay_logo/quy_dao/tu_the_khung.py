@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from . import thu_vien as TV
 from .nhan import bien_the, tu_the
 
 
@@ -21,6 +22,11 @@ def tu_the_khung(best: dict, n: int, fps: float) -> np.ndarray:
     bang, fps_goc = x[4], x[7]
     ks = np.arange(n, dtype=float) * (fps_goc / fps)
     t = ks + int(best["pha"])  # pha o = dịch chỉ số bảng
+    if x[1] in TV.BANG_DUOI_KHONG_RO:
+        # không quấn vòng `% nb`, không bỏ qua khung NaN: phần ngoài miền đo chưa biết logo ở đâu ⇒ từ chối cả video
+        huu_han = np.flatnonzero(np.isfinite(bang[:, 0]))
+        if t.min() < huu_han[0] or t.max() > huu_han[-1]:
+            raise ValueError(f"{x[1]}: khung ngoài miền quỹ đạo đã đo (chỉ số {t.min():.0f}..{t.max():.0f} ∉ {huu_han[0]}..{huu_han[-1]})")
     p = np.array(tu_the(bang, t)[0], float)
     if isinstance(bang, np.ndarray) and not np.allclose(t, np.rint(t)):
         # khác fps ⇒ chỉ số lẻ: `tu_the` nội suy góc tuyến tính, sai khi góc vòng qua 0°/360° (0,9 ↔ 357 ⇒ 298°); ở đây nội suy theo cung ngắn

@@ -24,6 +24,9 @@ CO_LOI, VANH_TRONG, VANH_NGOAI = 6, 3, 10
 TRONG_SO = np.array([1.0, 1.5, 1.5], np.float32)  # Y, Cr, Cb
 TI_MAU = 0.15                    # mẫu "có màu" khi độ lệch chuẩn T(Cr,Cb) ≥ TI_MAU·T(Y)
 # Ngưỡng TẠM (ĐK ĐP-c7: chốt sau bảng hiệu chỉnh + agy phán + ĐP gật)
+# k_hat tối thiểu theo mục (agy R1b 07/12 Q2): _pearson trừ trung bình kênh nên logo cùng hình KHÁC MÀU vẫn đạt r_loi/r_mau;
+# k_hat (hệ số khớp biên độ) của logo thật 74/90/91 = 1,01–1,16, logo đổi màu/xám ≤ 0,35, âm v25 = 0,14 ⇒ ngưỡng 0,6.
+K_HAT_MIN: dict[str, float] = {"icon_xanh_la": 0.6}
 R_LOI_MIN, R_MAU_MIN = 0.25, 0.10  # agy phán 04/12 18:07 (bảng hiệu chỉnh 261204-1806), vẫn TẠM: đi bong tới khi đủ ca A67 thật
 
 
@@ -99,10 +102,13 @@ def do_tren_khung(frames, ctx, poses_can, ks):
 
 
 def dat_noi_dung(so: dict) -> bool:
-    """Luật cổng (ngưỡng TẠM): đủ khung, r_loi ≥ R_LOI_MIN, mẫu có màu ⇒ r_mau ≥ R_MAU_MIN."""
+    """Luật cổng (ngưỡng TẠM): đủ khung, r_loi ≥ R_LOI_MIN, k_hat ≥ K_HAT_MIN[mục] (nếu có), mẫu có màu ⇒ r_mau ≥ R_MAU_MIN."""
     if so.get("n_khung", 0) < KHUNG_TOI_THIEU or so.get("r_loi") is None:
         return False
     if so["r_loi"] < R_LOI_MIN:
+        return False
+    k_min = K_HAT_MIN.get(so.get("muc_do"))
+    if k_min is not None and (so.get("k_hat") is None or so["k_hat"] < k_min):
         return False
     return not so.get("co_mau") or (so.get("r_mau") is not None and so["r_mau"] >= R_MAU_MIN)
 

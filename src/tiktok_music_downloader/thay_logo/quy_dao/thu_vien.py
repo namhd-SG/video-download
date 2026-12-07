@@ -21,6 +21,9 @@ KHUNG_GOC = (720, 1280)  # (rộng, cao) hệ toạ độ mọi bảng quỹ đ�
 
 # Quỹ đạo là bảng ĐO THÔ theo số khung (không tuần hoàn): không co giãn, không nhịp đều theo cung.
 BANG_THO = frozenset({"ho1", "icon_xanh_la"})
+# Bảng thô mà NGOÀI miền đo (NaN đuôi / quá T[-1]) = KHÔNG BIẾT đường bay (khác ho1: NaN = logo tắt thật).
+# Video có khung rơi ngoài miền ⇒ `tu_the_khung` ném ValueError ⇒ cổng nội dung không đạt + render rơi v2 (agy R1b 07/12 Q1).
+BANG_DUOI_KHONG_RO = frozenset({"icon_xanh_la"})
 
 # CO GIÃN đường bay quanh tâm quỹ đạo (ca B3 = elip_5s ×1,15); bảng đo thô (ho1) không co giãn.
 CO_GIAN = (0.87, 1.0, 1.15)

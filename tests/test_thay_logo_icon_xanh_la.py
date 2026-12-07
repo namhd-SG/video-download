@@ -57,11 +57,38 @@ def test_bien_the_khong_co_nhip_deu_va_co_gian():
 
 
 def test_tu_the_khung_pha_0_va_doi_fps():
-    p = tu_the_khung(BEST, 600, 30.0)
-    assert p[112, :2] == pytest.approx((662.5, 57.5), abs=1e-6) and np.isnan(p[508:, :2]).all() and np.isfinite(p[:508]).all()
+    p = tu_the_khung(BEST, 508, 30.0)  # khung cuối 507 = mốc cuối bảng ⇒ còn trong miền đo
+    assert p[112, :2] == pytest.approx((662.5, 57.5), abs=1e-6) and np.isfinite(p).all()
     p60 = tu_the_khung(BEST, 1000, 60.0)  # 60 fps: khung 224 = giây 3,73 = khung 112 của 30 fps
     assert p60[224, :2] == pytest.approx((662.5, 57.5), abs=1e-6)
     assert p60[1, :2] == pytest.approx(0.5 * (p[0, :2] + p[1, :2]), abs=1e-6)  # nội suy tuyến tính khi chỉ số lẻ
+
+
+
+@pytest.mark.parametrize("n,fps,pha", [(509, 30.0, 0), (600, 30.0, 0), (960, 30.0, 0), (1000, 30.0, 0), (479, 25.0, 0), (450, 30.0, 90)])
+def test_tu_the_khung_tu_choi_khi_ngoai_mien_do(n, fps, pha):
+    """agy R1b Q1: khung vượt T[-1]=507 (video dài, fps thấp, pha lệch) ⇒ ValueError, không bỏ qua NaN (lộ logo cũ mà báo xong)
+    và không quấn vòng `% nb` (đè sai chỗ ở khung ≥ 900). ValueError ⇒ cổng nội dung không đạt + render rơi v2."""
+    with pytest.raises(ValueError, match="ngoài miền"):
+        tu_the_khung({**BEST, "pha": pha}, n, fps)
+
+
+def test_tu_the_khung_ho1_van_giu_nan_la_logo_tat():
+    """ho1 KHÔNG thuộc BANG_DUOI_KHONG_RO: NaN = logo tắt thật ⇒ không ném (giữ hành vi cũ)."""
+    assert "ho1" not in TV.BANG_DUOI_KHONG_RO and MUC in TV.BANG_DUOI_KHONG_RO
+    b = {"logo": "ho1", "muc": "ho1", "quy_dao": "ho1", "bien_the": "ho1", "quay": "+1", "pha": 0}
+    assert tu_the_khung(b, 2000, 25.0).shape == (2000, 3)
+
+
+def test_cong_noi_dung_icon_xanh_la_doi_k_hat():
+    """agy R1b Q2: logo cùng hình khác màu đạt r_loi/r_mau nhưng k_hat ≤ 0,35 ⇒ không đạt; logo thật k_hat ≈ 1,0–1,16 ⇒ đạt.
+    Mục khác không bị ngưỡng k_hat (giữ hành vi cũ)."""
+    goc = dict(n_khung=12, r_loi=0.64, r_mau=0.34, co_mau=True)
+    assert not knd.dat_noi_dung({**goc, "k_hat": -0.07, "muc_do": MUC})   # đũa thần đỏ
+    assert not knd.dat_noi_dung({**goc, "k_hat": 0.354, "muc_do": MUC})   # đũa thần xám
+    assert not knd.dat_noi_dung({**goc, "muc_do": MUC})                   # thiếu k_hat ⇒ không mở cửa
+    assert knd.dat_noi_dung({**goc, "k_hat": 1.013, "muc_do": MUC})
+    assert knd.dat_noi_dung({**goc, "k_hat": -0.07, "muc_do": "icon_A3"})
 
 
 def test_nap_tai_nguyen_ban_do_va_logo_thu_vien():
