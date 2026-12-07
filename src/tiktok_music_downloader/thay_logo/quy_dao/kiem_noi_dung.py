@@ -11,6 +11,8 @@ Mọi hàm ở đây KHÔNG ghi đĩa; `do_noi_dung` có thể ném — nơi g�
 """
 from __future__ import annotations
 
+import math
+
 import cv2
 import numpy as np
 
@@ -29,6 +31,10 @@ TI_MAU = 0.15                    # mẫu "có màu" khi độ lệch chuẩn T(C
 # R2b: k_hat gộp 3 kênh vẫn lọt logo vàng/lục lam (0,61/0,82) ⇒ đòi thêm k TỪNG KÊNH (Y, Cr, Cb, không trừ TB) ≥ ngưỡng:
 # đổi màu làm lệch dấu ở ít nhất một kênh màu.
 K_HAT_MIN: dict[str, float] = {"icon_xanh_la": 0.6}
+# R3b: k tỉ lệ với độ đục ⇒ logo lạ ĐẬM hơn (a 0,46–1,0, kể cả sai màu) đẩy mọi k vượt cận dưới ⇒ thêm CẬN TRÊN, số phải hữu hạn.
+# Dương thật: 74/90/91 k_hat 1,06–1,16, k_kenh ≤ 1,51; 38 nền goc/v* đè logo thật k_hat ≤ 1,14, k_kenh ≤ 1,81. Lọt R3b: k_hat ≥ 1,46 hoặc kênh ≥ 2,05.
+K_HAT_MAX: dict[str, float] = {"icon_xanh_la": 1.6}
+K_KENH_MAX: dict[str, float] = {"icon_xanh_la": 2.0}
 R_LOI_MIN, R_MAU_MIN = 0.25, 0.10  # agy phán 04/12 18:07 (bảng hiệu chỉnh 261204-1806), vẫn TẠM: đi bong tới khi đủ ca A67 thật
 
 
@@ -112,8 +118,11 @@ def dat_noi_dung(so: dict) -> bool:
         return False
     k_min = K_HAT_MIN.get(so.get("muc_do"))
     if k_min is not None:
-        kk = [so.get("k_hat")] + list(so.get("k_kenh") or [None])
-        if len(kk) < 4 or any(v is None or v < k_min for v in kk):  # thiếu số đo ⇒ không mở cửa
+        k_hat, kk = so.get("k_hat"), list(so.get("k_kenh") or [])
+        if len(kk) != 3 or any(v is None or not math.isfinite(v) or v < k_min for v in [k_hat, *kk]):  # thiếu/NaN/inf ⇒ không mở cửa
+            return False
+        muc = so.get("muc_do")
+        if k_hat > K_HAT_MAX.get(muc, math.inf) or max(kk) > K_KENH_MAX.get(muc, math.inf):
             return False
     return not so.get("co_mau") or (so.get("r_mau") is not None and so["r_mau"] >= R_MAU_MIN)
 

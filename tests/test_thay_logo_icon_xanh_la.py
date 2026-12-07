@@ -94,6 +94,15 @@ def test_cong_noi_dung_icon_xanh_la_doi_k_hat_va_k_tung_kenh():
     assert not knd.dat_noi_dung({**goc, "k_hat": 1.0})                     # thiếu k_kenh ⇒ không mở cửa
     assert not knd.dat_noi_dung({**goc, "k_kenh": [1.0, 1.0, 1.0]})       # thiếu k_hat ⇒ không mở cửa
     assert knd.dat_noi_dung({**goc, "k_hat": -0.07, "k_kenh": [1.0, -0.7, 0.5], "muc_do": "icon_A3"})
+    # R3b: logo lạ đậm hơn (kể cả sai màu) vượt cận dưới ⇒ cận trên; NaN/inf không mở cửa
+    dam = {"xanh_duc_x2": (1.972, [2.314, 1.862, 1.959]), "xanh_duc_x3": (2.958, [3.169, 2.889, 2.962]), "vang_x2.5": (1.776, [3.178, 0.939, 3.087]),
+           "vang_dam_x3.5": (2.279, [4.048, 1.168, 4.205]), "xanh_chuoi_x2": (1.776, [2.812, 1.204, 2.565]), "xanh_ngoc_x2": (1.950, [2.052, 2.270, 0.796]),
+           "xanh_nhat_x2": (1.459, [2.896, 1.181, 0.823]), "gan_xam_x3.5": (2.156, [5.059, 1.728, 0.658])}
+    for ten, (k, kk) in dam.items():
+        assert not knd.dat_noi_dung({**goc, "k_hat": k, "k_kenh": kk}), ten
+    for k, kk in ((float("nan"), [1.0, 1.0, 1.0]), (1.0, [1.0, float("nan"), 1.0]), (float("inf"), [1.0, 1.0, 1.0]), (1.0, [1.0, 1.0])):
+        assert not knd.dat_noi_dung({**goc, "k_hat": k, "k_kenh": kk})
+    assert knd.dat_noi_dung({**goc, "k_hat": 1.144, "k_kenh": [1.812, 1.044, 1.132]})  # biên trên dương thật (38 nền goc/v*)
 
 
 def test_do_tren_khung_tra_k_tung_kenh():
