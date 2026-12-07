@@ -114,10 +114,10 @@ def test_tai_nguyen_quy_dao_di_kem_package():
     from tiktok_music_downloader.thay_logo.quy_dao import thu_vien as TV
     np = pytest.importorskip("numpy")
     logo = TV.doc_logo()
-    assert set(logo) == {"ho1", "icon_A3", "icon_A67", "icon_A67_B3", "ho2", "icon_A4", "cam_A1"}
+    assert set(logo) == {"ho1", "icon_A3", "icon_A67", "icon_A67_B3", "ho2", "icon_A4", "cam_A1", "icon_xanh_la"}
     assert logo["icon_A67_B3"]["logo"] == "icon_A67"
     assert TV.elip_5s().shape == (150, 3) and TV.ho1().shape[1] == 3 and np.isnan(TV.ho1()).any()
-    assert {q.ten: q.fps_goc for q in TV.DANH_SACH} == {"ho1": 25.0, "elip_5s": 30.0, "elip_a4": 30.0, "lissajous_a1": 30.0}
+    assert {q.ten: q.fps_goc for q in TV.DANH_SACH} == {"ho1": 25.0, "icon_xanh_la": 30.0, "elip_5s": 30.0, "elip_a4": 30.0, "lissajous_a1": 30.0}
 
 
 def test_xu_ly_tat_khong_goi_bong_ghi_cot_va_dau_ra_y_het(monkeypatch, tmp_path):

@@ -50,6 +50,17 @@
     3
    ]
   },
+  "bd_icon_xanh_la.npz": {
+   "nguon": "icon-xanh-la-261207/do/logo_xl_tat.npz",
+   "nguon_sha256": "def8e5b954339b2c659149f7d5b123b4e2b41944d2726a0e2844e286bbc06e75",
+   "noi_dung_sha": "7ff292c1c6e25ea7bdfa656d4ddc62c1d6edfa199e6f424c34cedd218ef32c75",
+   "sha256": "377467bc96dbfa9d71dc119d05b42ad863568fc889485dd5332983b4a64216ff",
+   "shape": [
+    128,
+    128,
+    3
+   ]
+  },
   "k_ho1.json": {
    "nguon": "ho1/k_ho1.json",
    "nguon_sha256": "bd1d20b8ca1b1dc92d112da05b2aa2ebda1980bec13bc8e033e3420e822e69ba",

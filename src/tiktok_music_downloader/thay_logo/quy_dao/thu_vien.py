@@ -19,6 +19,9 @@ import numpy as np
 THU_MUC = Path(__file__).resolve().parent.parent / "tai_nguyen" / "quy_dao"
 KHUNG_GOC = (720, 1280)  # (rộng, cao) hệ toạ độ mọi bảng quỹ đạo
 
+# Quỹ đạo là bảng ĐO THÔ theo số khung (không tuần hoàn): không co giãn, không nhịp đều theo cung.
+BANG_THO = frozenset({"ho1", "icon_xanh_la"})
+
 # CO GIÃN đường bay quanh tâm quỹ đạo (ca B3 = elip_5s ×1,15); bảng đo thô (ho1) không co giãn.
 CO_GIAN = (0.87, 1.0, 1.15)
 
@@ -43,6 +46,17 @@ def ho1() -> np.ndarray:
     for k, v in P.items():
         t[k] = v[:3]
     return t
+
+
+def icon_xanh_la() -> np.ndarray:
+    """icon vuông xanh lá mờ (74/90/91): đường gấp khúc qua góc hộp tâm theo SỐ KHUNG từ 0 (bảng thô như ho1: không tuần hoàn);
+    khung > T[-1] không biết = NaN. Độ dài bảng `nb` = số pha dò. Không xoay (góc 0)."""
+    d = _doc_json("icon_xanh_la_pose.json")
+    t, p = np.array(d["T"], float), np.array(d["diem"], float)
+    k = np.arange(int(d["nb"]), dtype=float)
+    out = np.c_[np.interp(k, t, p[:, 0]), np.interp(k, t, p[:, 1]), np.zeros(len(k))]
+    out[k > t[-1]] = np.nan
+    return out
 
 
 def elip_5s() -> np.ndarray:
@@ -121,6 +135,7 @@ class QuyDao:
 # Một quỹ đạo mang NHIỀU logo (cùng app dựng video): ho2 (nút play) bay đúng elip_5s.
 DANH_SACH: tuple[QuyDao, ...] = (
     QuyDao("ho1", ho1, ("ho1",), 25.0),
+    QuyDao("icon_xanh_la", icon_xanh_la, ("icon_xanh_la",), 30.0),
     QuyDao("elip_5s", elip_5s, ("icon_A3", "icon_A67", "icon_A67_B3", "ho2"), 30.0, (("deuu", elip_5s_deu_tham_so),)),
     QuyDao("elip_a4", elip_a4, ("icon_A4",), 30.0),
     QuyDao("lissajous_a1", lissajous_a1, ("cam_A1",), 30.0),

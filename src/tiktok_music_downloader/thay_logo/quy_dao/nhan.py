@@ -135,10 +135,10 @@ def bien_the() -> list[tuple]:
     for q in TV.DANH_SACH:
         b00 = q.ham()
         bang_ = isinstance(b00, np.ndarray)
-        nhip = [("", b00)] + ([("deu", TV.bay_deu(b00))] if bang_ and q.ten != "ho1" else []) \
+        nhip = [("", b00)] + ([("deu", TV.bay_deu(b00))] if bang_ and q.ten not in TV.BANG_THO else []) \
             + [(tn, f()) for tn, f in q.nhip_them]
         for tn, b0 in nhip:
-            for s in ((1.0,) if q.ten == "ho1" else TV.CO_GIAN):
+            for s in ((1.0,) if q.ten in TV.BANG_THO else TV.CO_GIAN):
                 if bang_:
                     b = b0 if s == 1.0 else TV.co_gian(b0, s)
                 else:
@@ -207,7 +207,7 @@ def nhan(duong: str, k: int = K_SHIP, seed: int = SEED_KHUNG) -> dict:
                 r = _z(S)
                 if r:
                     ra[f"{dau:+d}"] = (*r, {})
-            if co_xoay and ten0 != "ho1":
+            if co_xoay and ten0 not in TV.BANG_THO:
                 best = np.full(Am.shape[0], -np.inf)
                 WG = np.zeros((Am.shape[0], 2))
                 for w in W_DO:

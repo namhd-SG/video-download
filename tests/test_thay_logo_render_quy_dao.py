@@ -40,7 +40,7 @@ def _best_json(best):
 
 # ---------------------------------------------------------------- cấu hình
 def test_cau_hinh_khoa_theo_muc_a4_khong_co():
-    assert set(quy_dao.CAU_HINH) == set(MUC)
+    assert set(quy_dao.CAU_HINH) == set(MUC) | {"icon_xanh_la"}  # icon_xanh_la: mục thứ 5 (test riêng: test_thay_logo_icon_xanh_la.py)
     assert "icon_A4" not in quy_dao.CAU_HINH and "icon_A4" not in quyet_dinh.BAT_CHO_PHEP
     for c in quy_dao.CAU_HINH.values():
         assert {"loai", "canh_moi", "duc", "goc_bu", "sm", "cho_phep_bat", "can_du_logo"} <= set(c) and c["cho_phep_bat"]

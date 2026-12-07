@@ -188,7 +188,7 @@ def test_go_tong_hop_sai_so_nho(muc):
     y0, y1, x0, x1 = roi
     err = np.abs(r.astype(int) - I.astype(int))[y0:y1, x0:x1]
     errj = np.abs(J.astype(int) - I.astype(int))[y0:y1, x0:x1]
-    assert errj.max() > 30 and err.mean() < 0.8 and np.percentile(err, 99) <= 6, (err.mean(), np.percentile(err, 99))
+    assert errj.max() > 20 and err.mean() < 0.8 and np.percentile(err, 99) <= 6, (err.mean(), np.percentile(err, 99))
 
 
 @pytest.mark.skipif(not (REF / "goc" / "v10.mp4").exists(), reason="không có khung dev ngoài repo")

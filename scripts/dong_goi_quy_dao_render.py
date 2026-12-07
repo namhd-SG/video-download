@@ -3,7 +3,7 @@
 
   python scripts/dong_goi_quy_dao_render.py [--kho /Volumes/DevSSD/offload/thay-logo-ref-261130] [--ra <thư mục render>]
 
-Ra: bd_<mục>.npz cho ĐÚNG 4 mục (ho1, icon_A3, icon_A67, icon_A67_B3; KHÔNG A4, KHÔNG learna) khoá a, aC (float32 [S,S,3], savez_compressed — không
+Ra: bd_<mục>.npz cho ĐÚNG 5 mục (ho1, icon_A3, icon_A67, icon_A67_B3, icon_xanh_la; KHÔNG A4, KHÔNG learna) khoá a, aC (float32 [S,S,3], savez_compressed — không
 uint8/float16 vì aC/max(a,1e-3) khuếch đại sai số lượng tử ở mép a≈0,05–0,2) + muc, logo, nguon, sha; LOGO_vuong.png; k_ho1.json; MANIFEST.json.
 `aC` PHẢI lấy từ npz nguồn (có màu, có giá trị âm nhỏ); L0 của thư viện R1 không đủ thay.
 """
@@ -24,6 +24,8 @@ NGUON = {  # mục -> npz nguồn (tương đối kho)
     "icon_A3": "go-xoay/logo_A3.npz",
     "icon_A67": "go-xoay/logo_A67.npz",
     "icon_A67_B3": "test-B/b3b7/logo_B3_v4.npz",
+    # icon vuông xanh lá (74/90/91, 07/12): uoc_logo.py trong icon-xanh-la-261207/do (hồi quy J = aC + (1−a)·I theo đường bay mô hình)
+    "icon_xanh_la": "icon-xanh-la-261207/do/logo_xl_tat.npz",
 }
 SAO_CHEP = {"LOGO_vuong.png": "logo-moi/LOGO_vuong.png", "k_ho1.json": "ho1/k_ho1.json"}
 
