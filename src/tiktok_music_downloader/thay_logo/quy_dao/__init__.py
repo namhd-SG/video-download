@@ -49,6 +49,9 @@ TRANG_THAI = ("khop", "khong_khop", "ngoai_pham_vi_kho", "ngoai_pham_vi_fps", "n
 # Cổng kiểm NỘI DUNG (plan 261204-1606): luôn ĐO + ghi `qd_noi_dung` khi `khop` và mục có bản đồ; chỉ ĐỔI trạng thái ⇒ `lech_noi_dung`
 # khi cờ này = 1 (ĐK ĐP-c7: đi bong ghi số trước, bật chặn là bước riêng ĐP gật). Lỗi trong cổng ⇒ coi như KHÔNG ĐẠT (không mở cửa khi hỏng).
 TEN_CO_CHAN = "THAY_LOGO_CHAN_NOI_DUNG"
+# Mục CHẶN LUÔN khi cổng không đạt, bất kể cờ: mục mới chưa qua bong, cổng lỗi = hỏng hình thấy được (lộ logo cũ ở màn kết / đè lên
+# màn kết sạch — agy R1b Q1/Q2). Không đạt ⇒ `lech_noi_dung` ⇒ rơi v2 (an toàn).
+MUC_CHAN_LUON: frozenset[str] = frozenset({"icon_lynix"})
 
 
 def che_do() -> str:
@@ -76,7 +79,7 @@ def kiem_noi_dung_khop(video: str, best: dict, cot: dict) -> None:
         log.warning("thay logo quỹ đạo: cổng nội dung lỗi %s: %s", type(e).__name__, e)
         so = {"dat": False, "loi": f"{type(e).__name__}: {e}"[:300]}
     cot["qd_noi_dung"] = json.dumps(so, ensure_ascii=False)
-    if chan_noi_dung() and not so["dat"]:
+    if (chan_noi_dung() or best.get("muc") in MUC_CHAN_LUON) and not so["dat"]:
         cot["qd_trang_thai"] = "lech_noi_dung"
 
 

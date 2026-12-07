@@ -31,7 +31,7 @@ def tu_the_khung(best: dict, n: int, fps: float) -> np.ndarray:
         if not co_logo.any():
             raise ValueError(f"{x[1]}: video {n} khung không dài hơn màn kết {m} khung")
         if t[co_logo].min() < huu_han[0] or t[co_logo].max() > huu_han[-1]:
-            raise ValueError(f"{x[1]}: khung ngoài miền quỹ đạo đã đo (chỉ số {t.min():.0f}..{t.max():.0f} ∉ {huu_han[0]}..{huu_han[-1]})")
+            raise ValueError(f"{x[1]}: khung ngoài miền quỹ đạo đã đo (chỉ số {t[co_logo].min():.0f}..{t[co_logo].max():.0f} ∉ {huu_han[0]}..{huu_han[-1]})")
     p = np.array(tu_the(bang, t)[0], float)
     if isinstance(bang, np.ndarray) and not np.allclose(t, np.rint(t)):
         # khác fps ⇒ chỉ số lẻ: `tu_the` nội suy góc tuyến tính, sai khi góc vòng qua 0°/360° (0,9 ↔ 357 ⇒ 298°); ở đây nội suy theo cung ngắn
@@ -48,3 +48,18 @@ def tu_the_khung(best: dict, n: int, fps: float) -> np.ndarray:
     elif q in ("+1", "-1"):
         p[:, 2] *= int(q)
     return p
+
+
+def so_khung_ket(best: dict, fps: float) -> int:
+    """Số khung màn kết (DUOI_KET_GIAY · fps) của quỹ đạo trong `best`; 0 nếu quỹ đạo không có màn kết."""
+    x = {b[0]: b for b in bien_the()}.get(best["bien_the"])
+    return 0 if x is None else int(round(TV.DUOI_KET_GIAY.get(x[1], 0.0) * fps))
+
+
+def tu_the_ngoai_suy(best: dict, khung, fps: float) -> np.ndarray:
+    """(len(khung), 3) tư thế theo công thức đường bay KHÔNG cắt miền đo (TV.NGOAI_SUY), kể cả khung màn kết — chỉ để ĐO ranh màn kết.
+    Quỹ đạo không có hàm ngoại suy ⇒ ValueError."""
+    x = {b[0]: b for b in bien_the()}.get(best["bien_the"])
+    if x is None or x[1] not in TV.NGOAI_SUY:
+        raise ValueError(f"quỹ đạo {best['bien_the']!r} không có hàm ngoại suy")
+    return TV.NGOAI_SUY[x[1]](np.asarray(khung, float) * (x[7] / fps) + int(best["pha"]))

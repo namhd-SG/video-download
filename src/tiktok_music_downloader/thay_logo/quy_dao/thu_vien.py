@@ -72,14 +72,26 @@ def _tam_giac(p0: float, v: float, lo: float, hi: float, t: np.ndarray) -> np.nd
     return lo + np.where(u <= L, u, 2 * L - u)
 
 
+def icon_lynix_tai(t) -> np.ndarray:
+    """Tư thế (len(t), 3) của icon Lynix tại chỉ số bảng t (lẻ được) theo công thức dội tường, KHÔNG cắt k_max: chỉ dùng để đo
+    ranh màn kết (đoạn sau ranh logo đã tắt, cần biết "nếu còn thì ở đâu"), không dùng để gỡ."""
+    d = _doc_json("icon_lynix_pose.json")
+    k = np.asarray(t, dtype=float)
+    return np.c_[_tam_giac(d["x0"], d["vx"], d["x_min"], d["x_max"], k), _tam_giac(d["y0"], d["vy"], d["y_min"], d["y_max"], k), np.zeros(len(k))]
+
+
 def icon_lynix() -> np.ndarray:
     """icon Lynix đỏ (61/100/81): bay dội tường kiểu DVD theo SỐ KHUNG từ 0 (bảng thô: không tuần hoàn, không co giãn).
     Chỉ tin tới khung `k_max` đã đo; sau đó NaN (không ngoại suy). Không xoay (góc 0)."""
     d = _doc_json("icon_lynix_pose.json")
     k = np.arange(int(d["nb"]), dtype=float)
-    out = np.c_[_tam_giac(d["x0"], d["vx"], d["x_min"], d["x_max"], k), _tam_giac(d["y0"], d["vy"], d["y_min"], d["y_max"], k), np.zeros(len(k))]
+    out = icon_lynix_tai(k)
     out[k > d["k_max"]] = np.nan
     return out
+
+
+# Quỹ đạo có màn kết: hàm tư thế ngoại suy (chỉ số bảng ⇒ (n,3)) để kiểm ranh màn kết THẬT trên video (agy R1b Q1).
+NGOAI_SUY: dict[str, Callable] = {"icon_lynix": icon_lynix_tai}
 
 
 def elip_5s() -> np.ndarray:

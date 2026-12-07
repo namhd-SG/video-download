@@ -17,7 +17,7 @@ from .. import render
 from . import CAU_HINH
 from .go_va_de import (k_ho1_tai, mat_na_loi, mat_na_vuong, mau_can, nap_ban_do, nap_logo_moi)
 from .go_va_de.can_tu_the import can_tu_the, xam
-from .tu_the_khung import tu_the_khung
+from .tu_the_khung import so_khung_ket, tu_the_khung
 
 CHU_KY_KIEM_NGAN_SACH = 30  # khung
 SO_KHUNG_TOI_THIEU = 5
@@ -113,7 +113,7 @@ def render_quy_dao(video: str, dau_ra: str, ffmpeg: str, best: dict, *, ngan_sac
         ctx = BoiCanh(muc)
         poses = tu_the_khung(best, n, fps)
         proc = render.mo_ong_ffmpeg(ffmpeg, video, dau_ra, W, H, fps, luong, crf)
-        i, thay, hong = 0, 0, True
+        i, thay, hong, vo_ong = 0, 0, True, False
         try:
             while True:
                 if i % CHU_KY_KIEM_NGAN_SACH == 0 and ngan_sach_giay is not None and time.monotonic() - t0 > ngan_sach_giay:
@@ -127,8 +127,12 @@ def render_quy_dao(video: str, dau_ra: str, ffmpeg: str, best: dict, *, ngan_sac
                 try:
                     proc.stdin.write(out.tobytes())
                 except BrokenPipeError:  # ffmpeg chết sớm ⇒ lỗi thật lấy từ rc + stderr ở `_don`
+                    vo_ong = True
                     break
                 i += 1
+            if i != n and not vo_ong and so_khung_ket(best, fps):
+                # màn kết tính từ n (CAP_PROP_FRAME_COUNT): đọc được số khung khác ⇒ ranh màn kết lệch ⇒ bỏ bản ra (agy R1b Q1)
+                raise ValueError(f"đọc {i} khung ≠ {n} khung khai báo, quỹ đạo có màn kết ⇒ không tin ranh")
             hong = False
         finally:
             _don(proc, dau_ra, hong)
