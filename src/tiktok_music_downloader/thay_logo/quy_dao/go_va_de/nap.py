@@ -1,6 +1,6 @@
 """Nạp tài nguyên render từ `tai_nguyen/quy_dao/render/` (đường dẫn theo `Path(__file__)`, không đường cứng).
 
-Chỉ 6 mục có bản đồ render (`bd_<mục>.npz`): ho1, icon_A3, icon_A67, icon_A67_B3, icon_xanh_la, icon_lynix — khoá theo MỤC (icon_A67 và icon_A67_B3 khác npz).
+Chỉ 9 mục có bản đồ render (`bd_<mục>.npz`): ho1, icon_A3, icon_A67, icon_A67_B3, icon_xanh_la, icon_lynix, icon_p_tim, icon_mat_54, icon_khien_107 — khoá theo MỤC (icon_A67 và icon_A67_B3 khác npz).
 KHÔNG có icon_A4 / learna: mục lạ ⇒ ValueError (phòng thủ chiều sâu ⇒ A4 không có tài nguyên render).
 """
 from __future__ import annotations
@@ -14,7 +14,7 @@ import numpy as np
 from .ban_do import BanDo
 from .logo_moi import LogoMoi
 
-MUC_RENDER = ("ho1", "icon_A3", "icon_A67", "icon_A67_B3", "icon_xanh_la", "icon_lynix")
+MUC_RENDER = ("ho1", "icon_A3", "icon_A67", "icon_A67_B3", "icon_xanh_la", "icon_lynix", "icon_p_tim", "icon_mat_54", "icon_khien_107")
 THU_MUC_RENDER = Path(__file__).resolve().parents[2] / "tai_nguyen" / "quy_dao" / "render"
 DUONG_LOGO_MOI = THU_MUC_RENDER / "LOGO_vuong.png"
 FPS_GOC_HO1 = 25.0  # fps video đã học bảng k_ho1 (cùng `ho1_pose.json`, xem thu_vien.fps_goc)

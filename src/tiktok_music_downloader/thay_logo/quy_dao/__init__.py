@@ -20,7 +20,7 @@ TEN_CO = "THAY_LOGO_QUY_DAO"
 Z_NGUONG, MAX_NGUONG = 16.0, 0.10
 # allowlist v2 (USER-CHỐT 04/12 11:2x: đợt đầu = logo đã đạt test + A4): icon_A4/elip_a4 vào để `bong` đếm `khop` cho ROI-2.
 # Khi có chế độ thay thật, A4 PHẢI thay đủ cả logo góc + nhãn đáy (đa logo) mới được bật. ho2 đục chờ nhánh Telea riêng.
-ALLOWLIST = frozenset({"ho1", "icon_A3", "icon_A67", "icon_A4", "icon_xanh_la", "icon_lynix"})
+ALLOWLIST = frozenset({"ho1", "icon_A3", "icon_A67", "icon_A4", "icon_xanh_la", "icon_lynix", "icon_p_tim", "icon_mat_54", "icon_khien_107", "icon_75", "icon_mat_76"})
 QUY_DAO_LOAI: frozenset[str] = frozenset()
 DUNG_SAI_TI_LE, CANH_NGAN_TOI_THIEU = 0.02, 360
 FPS_TOI_THIEU, FPS_TOI_DA = 15.0, 61.0
@@ -40,6 +40,23 @@ CAU_HINH: dict[str, dict] = {
     # icon Lynix đỏ (61/100/81): ô ~72 px không xoay ⇒ canh_moi = canh_phu(72) = 97; 5 s cuối là màn kết không icon (thu_vien.DUOI_KET_GIAY).
     "icon_lynix": dict(loai="mo", canh_moi=97, duc=0.3, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",),
                        can=dict(mat_na="vuong", R=4, canh_mep=100, dg=0.0, diem_min=0.3, dich_max=5.0)),
+    # chữ P tím (82/83): 64×82 px không xoay ⇒ canh_moi = canh_phu(82) = 109 (vùng đục 0,811·109 ≈ 88 phủ hết), cả video có logo (không màn kết).
+    "icon_p_tim": dict(loai="mo", canh_moi=109, duc=0.3, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",),
+                       can=dict(mat_na="vuong", R=4, canh_mep=100, dg=0.0, diem_min=0.3, dich_max=5.0)),
+    # mục đo bằng scripts/them_muc_quy_dao.py (1 video): canh_moi = canh_phu(cạnh khối logo đo được), mặt nạ vuông như icon_p_tim.
+    # 54: khung 0 CHƯA có logo, khung 1 hiện ~50% (soi mắt 08/12, agy R1b) ⇒ k_dau (gỡ k=1 lên khung chưa có logo = cháy âm bản).
+    # 107: 57% khung tâm cách mép < 50 px ⇒ canh_mep 56 (ô kiểm ~ cạnh logo 45 px + lề) để bước căn không tắt (agy R1b Q4).
+    # 54: alpha lõi ~0,75 (cao nhất thư viện) ⇒ gỡ khuếch đại sai số nén 1/(1−a) ≈ 4× ⇒ viền cầu vồng nét mặt cũ xuyên qua suốt video ⇒ sm=2 (agy R2b Phụ, soi mắt).
+    **{m: {**dict(loai="mo", canh_moi=c, duc=0.3, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",),
+                  can=dict(mat_na="vuong", R=4, canh_mep=mep, dg=0.0, diem_min=0.3, dich_max=5.0)), **them}
+       for m, c, mep, them in (("icon_mat_54", 128, 100, dict(k_dau={0: 0.0, 1: 0.5, 2: 1.0}, k_dau_fps=30.0, sm=2.0)),
+                               ("icon_khien_107", 62, 56, {}))},
+    # PHỦ KÍN (`phu_kin`): logo cũ là ẢNH VUÔNG KÍN đang XOAY (icon_75, ~57 px, đường chéo ~82) ⇒ mô hình J = aC + (1−a)·nền không gỡ được ⇒ KHÔNG gỡ, dán logo mới ĐỤC (duc=1)
+    # ô thẳng tâm theo bảng: vùng đục 0,826·canh_moi (đo alpha ≥ 250) ≥ đường chéo + lề ⇒ 112 → 92,5 px phủ đĩa bán kính 41 với lề ~5 px. Không có `can` (không căn/gỡ).
+    "icon_75": dict(loai="kin", canh_moi=112, duc=1.0, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",), phu_kin=True, can=None),
+    # icon_mat_76: ô mặt người bo góc ~73 px bán trong suốt (a ~0,55), KHÔNG xoay; gỡ kiểu "mo" lộ chữ "AI" ⇒ phủ kín. Đục 0,811·104 ≈ 84 px ≥ 73 + lề 5 px mỗi phía.
+    "icon_mat_76": dict(loai="kin", canh_moi=104, duc=1.0, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",), phu_kin=True, can=None,
+                        ncc_thong_cao=True, ncc_q=30),  # cổng NCC thông cao, max(L0, L1), lõi 60 px trong khối 73 (agy R1b Q5b)
     # B3: logo cũ HIỆN DẦN ở ~10 khung đầu (k ước từng khung trên video dev B3, v7 `cong_B3_thu_vien.json:k_hien_dan`, fps 30; khung 0–1 chưa hiện ⇒ k=0 ⇒ không thay).
     # Chỉ 1 video dev ⇒ nợ: soi mắt ở R3 xem các ca B3 khác có cùng nhịp hiện dần không.
     "icon_A67_B3": dict(loai="mo", canh_moi=82, duc=0.3, goc_bu=45.0, sm=1.0, cho_phep_bat=True, can_du_logo=("logo",), can=_CAN_ICON,
@@ -51,7 +68,7 @@ TRANG_THAI = ("khop", "khong_khop", "ngoai_pham_vi_kho", "ngoai_pham_vi_fps", "n
 TEN_CO_CHAN = "THAY_LOGO_CHAN_NOI_DUNG"
 # Mục CHẶN LUÔN khi cổng không đạt, bất kể cờ: mục mới chưa qua bong, cổng lỗi = hỏng hình thấy được (lộ logo cũ ở màn kết / đè lên
 # màn kết sạch — agy R1b Q1/Q2). Không đạt ⇒ `lech_noi_dung` ⇒ rơi v2 (an toàn).
-MUC_CHAN_LUON: frozenset[str] = frozenset({"icon_lynix"})
+MUC_CHAN_LUON: frozenset[str] = frozenset({"icon_lynix", "icon_p_tim", "icon_mat_54", "icon_khien_107", "icon_75", "icon_mat_76"})
 
 
 def che_do() -> str:

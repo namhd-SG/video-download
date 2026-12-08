@@ -20,7 +20,7 @@ from tiktok_music_downloader.thay_logo.quy_dao.tu_the_khung import tu_the_khung 
 from tiktok_music_downloader.watermark import find_ffmpeg  # noqa: E402
 
 FF = find_ffmpeg()
-MUC = ("ho1", "icon_A3", "icon_A67", "icon_A67_B3", "icon_xanh_la", "icon_lynix")
+MUC = ("ho1", "icon_A3", "icon_A67", "icon_A67_B3", "icon_xanh_la", "icon_lynix", "icon_p_tim", "icon_mat_54", "icon_khien_107")
 BEST_HO1 = {"logo": "ho1", "muc": "ho1", "quy_dao": "ho1", "bien_the": "ho1", "quay": "+1", "pha": 0, "z": 22.0, "max": 0.25}
 BEST_B3 = {"logo": "icon_A67", "muc": "icon_A67_B3", "quy_dao": "elip_5s", "bien_the": "elip_5s", "quay": "+1", "pha": 7, "z": 30.0, "max": 0.3}
 
@@ -40,7 +40,7 @@ def _best_json(best):
 
 # ---------------------------------------------------------------- cấu hình
 def test_cau_hinh_khoa_theo_muc_a4_khong_co():
-    assert set(quy_dao.CAU_HINH) == set(MUC) | {"icon_xanh_la"}  # icon_xanh_la: mục thứ 5 (test riêng: test_thay_logo_icon_xanh_la.py)
+    assert set(quy_dao.CAU_HINH) == set(MUC) | {"icon_xanh_la", "icon_75", "icon_mat_76"}  # icon_75: phủ kín (test_thay_logo_phu_kin_icon_75.py); icon_xanh_la: mục thứ 5 (test riêng: test_thay_logo_icon_xanh_la.py)
     assert "icon_A4" not in quy_dao.CAU_HINH and "icon_A4" not in quyet_dinh.BAT_CHO_PHEP
     for c in quy_dao.CAU_HINH.values():
         assert {"loai", "canh_moi", "duc", "goc_bu", "sm", "cho_phep_bat", "can_du_logo"} <= set(c) and c["cho_phep_bat"]

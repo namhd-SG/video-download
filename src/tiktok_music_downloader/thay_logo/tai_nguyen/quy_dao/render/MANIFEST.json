@@ -50,11 +50,44 @@
     3
    ]
   },
+  "bd_icon_khien_107.npz": {
+   "nguon": "loat-261208/m107/logo_icon_khien_107.npz",
+   "nguon_sha256": "faf03f10c469512502c7b61fdfc2edc6289efc2d13f700f7e95f93e3e5562873",
+   "noi_dung_sha": "90e0031e896b16f847fc9256ef50187c1d0b6a428ebafc743e7a976100828a0c",
+   "sha256": "7b08bdad56a61672a07e37406280ded53a3806f17e5a318deafd3246a7b16405",
+   "shape": [
+    128,
+    128,
+    3
+   ]
+  },
   "bd_icon_lynix.npz": {
    "nguon": "lynix-do-261207/do/logo_lynix.npz",
    "nguon_sha256": "7e6ec6ccc7d10bfc5031137f42980f2fa1fa0da4f3df7b295cf1dda800bb3de2",
    "noi_dung_sha": "53731dcff56c99e33c81cfd59349e58a89ec59c7461f9e7b6fd99573dc7eeb8d",
    "sha256": "07a7c370af239605619b4099902251fc03cfe4dddce17aeefd3c44010b33f0c4",
+   "shape": [
+    128,
+    128,
+    3
+   ]
+  },
+  "bd_icon_mat_54.npz": {
+   "nguon": "loat-261208/m54/logo_icon_mat_54.npz",
+   "nguon_sha256": "a6410a4665ad238e8c3fb19d2840ce0caede921f105379dbdc5d96ff5262971f",
+   "noi_dung_sha": "f3c0fd9d68309cbac8b2b10573adf192ed876f132eb7fe20842c79b2cc189b94",
+   "sha256": "ac56730dd81fb047c7913abe2ca0745c380979622b317ff6e5cb8fb7e7ffc74d",
+   "shape": [
+    128,
+    128,
+    3
+   ]
+  },
+  "bd_icon_p_tim.npz": {
+   "nguon": "p-tim-261208/do/logo_p_tim.npz",
+   "nguon_sha256": "7d786bdd497941e3e9f1a5eeb40c788c8896e3912890f0196b61479f0033c97b",
+   "noi_dung_sha": "ff6a0a7e5904bab27270bc2a9541212e9ce68b1fa7111647b3f1f73d91355a3c",
+   "sha256": "955109b7a9d58ae17d0782085392a217661fe8deae8bf1b355d526c11272168e",
    "shape": [
     128,
     128,
