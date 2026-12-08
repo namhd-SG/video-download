@@ -145,11 +145,19 @@ def dat_ranh_ket(rk: dict | None) -> bool:
 NCC_DICH, NCC_TB_MIN, NCC_KHUNG_MIN, NCC_TI_LE = 4, 0.5, 0.45, 0.75
 
 
+def _thong_cao(g: np.ndarray) -> np.ndarray:
+    """Thông cao xám σ=3: bỏ nền chậm, giữ nét logo (logo BÁN TRONG SUỐT: xám thô khớp kém trên nền rối)."""
+    return g - cv2.GaussianBlur(g, (0, 0), 3)
+
+
 def do_noi_dung_phu_kin(video: str, best: dict, muc: str) -> dict:
-    """Đo NCC mẫu xoay (thu_vien.doc_logo()[muc]['L0'], lõi 72% như bộ nhận) tại tư thế bảng trên ≤ SO_KHUNG_DO khung 15–85% độ dài. Ném ValueError nếu video hỏng."""
+    """Đo NCC mẫu xoay (thu_vien.doc_logo()[muc]['L0'], lõi 72% như bộ nhận) tại tư thế bảng trên ≤ SO_KHUNG_DO khung 15–85% độ dài. Ném ValueError nếu video hỏng.
+    Mục có `ncc_thong_cao` (logo bán trong suốt, icon_mat_76): NCC trên thông cao của cả mẫu và khung (đo 08/12: 76 TB 0,70 vs xám thô 0,49; video khác ~0,05)."""
+    from . import CAU_HINH
     from . import thu_vien as TV
     from .tu_the_khung import tu_the_khung
 
+    loc = _thong_cao if CAU_HINH[muc].get("ncc_thong_cao") else (lambda x: x)
     L = TV.doc_logo()[muc]["L0"].astype(np.float32)
     h, w = L.shape
     q = int(min(h, w) * 0.36)
@@ -170,9 +178,9 @@ def do_noi_dung_phu_kin(video: str, best: dict, muc: str) -> dict:
             cx, cy, g = (float(v) for v in poses[i])
             sx, sy, _s = he_so(*f.shape[:2])
             r = cv2.warpAffine(L, cv2.getRotationMatrix2D((w / 2, h / 2), g, 1), (w, h), borderMode=cv2.BORDER_REFLECT)
-            T = np.ascontiguousarray(r[h // 2 - q:h // 2 + q, w // 2 - q:w // 2 + q])
+            T = np.ascontiguousarray(loc(r)[h // 2 - q:h // 2 + q, w // 2 - q:w // 2 + q])
             X, Y, m = int(round(cx * sx)), int(round(cy * sy)), q + NCC_DICH
-            gx = cv2.copyMakeBorder(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), m, m, m, m, cv2.BORDER_REPLICATE).astype(np.float32)
+            gx = loc(cv2.copyMakeBorder(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), m, m, m, m, cv2.BORDER_REPLICATE).astype(np.float32))
             s = cv2.matchTemplate(gx[Y:Y + 2 * m + 1, X:X + 2 * m + 1], T, cv2.TM_CCOEFF_NORMED)
             ncc.append(float(np.nan_to_num(s, nan=-1.0).max()))
     finally:

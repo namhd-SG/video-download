@@ -26,6 +26,7 @@ MUC_DO_TOOL: dict[str, tuple[str, float]] = {
     "icon_mat_54": ("icon_mat_54_pose.json", 30.0),        # icon mặt người tròn ~96 px (video 54, 08/12)
     "icon_khien_107": ("icon_khien_107_pose.json", 30.0),  # ô vuông mờ + khiên xanh ~44 px (video 107, 08/12)
     "icon_75": ("icon_75_pose.json", 30.0),                # ảnh vuông KÍN ~57 px vừa xoay (−2,4°/khung) vừa bay, chu kỳ 150 khung (video 75, 08/12); PHỦ KÍN
+    "icon_mat_76": ("icon_mat_76_pose.json", 30.0),        # ô mặt người bo góc ~73 px, bay nhanh dọc mép, không xoay (video 76, 08/12); PHỦ KÍN
 }
 BANG_THO = frozenset({"ho1", "icon_xanh_la", "icon_lynix", "icon_p_tim", *MUC_DO_TOOL})
 # Bảng thô mà NGOÀI miền đo (NaN đuôi / quá T[-1]) = KHÔNG BIẾT đường bay (khác ho1: NaN = logo tắt thật).

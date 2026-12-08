@@ -3,9 +3,9 @@
   python scripts/them_muc_quy_dao.py <muc> <thu_muc_ra> <mau.png> x0,y0,x1,y1 <video> [<video> ...] [--canh 96]
 
 - <mau.png> + hộp x0,y0,x1,y1: khung ảnh chứa logo trên nền đơn giản và hộp cắt mẫu (toạ độ khung 720×1280).
-- Dò: khớp mẫu TM_CCOEFF_NORMED trên 3 kênh (sáng, R−G, B−G) mọi khung mọi video.
-- Gộp (bảng ĐO THÔ theo số khung, không mô hình): nhiều video ⇒ khung mà mọi video trùng ≤ 1,5 px; 1 video ⇒ khung điểm ≥ 0,8.
-  Khung còn lại: khớp lại trong cửa sổ ±28 px quanh nội suy; vẫn yếu (< 0,5) ⇒ nội suy (đếm và in ra để soi).
+- Dò: khớp mẫu TM_CCOEFF_NORMED trên thông cao XÁM (đệm mép ⇒ logo cắt mép vẫn khớp), K ứng viên/khung + DP theo vết (cho phép tới ~190 px/khung), lượt 2 dùng mẫu trung vị tự dựng.
+- Gộp (bảng ĐO THÔ theo số khung, không mô hình): nhiều video ⇒ trung bình bản đồ điểm các video; chắc = điểm ≥ 0,5 (khung nhảy lệch lẻ vẫn giữ: có thật).
+  Khung còn lại: khớp lại trong cửa sổ ±40 px quanh nội suy; vẫn yếu (< 0,35) ⇒ nội suy (đếm và in ra để soi).
 - Ước logo (a, aC) như uoc_logo_lynix: hồi quy J = aC + (1−a)·Telea vòng ngoài; dời tâm bảng về tâm khối logo (2 lượt).
 - Ra <thu_muc_ra>: bang.npy, <muc>_pose.json (dạng {T, diem, nb} cho thu_vien._gap_khuc), logo_<muc>.npz (a, aC, vung), logo_<muc>.png, bao_cao.json.
 Sau đó: chép pose json vào tai_nguyen/quy_dao, dong_logo_r1 ⇒ logo_<muc>.npz thư viện, thêm NGUON ở dong_goi_quy_dao_render.py, khai báo mục (xem icon_p_tim).
@@ -20,12 +20,15 @@ import cv2
 import numpy as np
 
 S, H = 128, 64
-NGUONG_TRUNG, DIEM_CHAC_1, DIEM_YEU, CUA_SO = 1.5, 0.8, 0.5, 28
+# Dò = ĐIỂM thông cao XÁM (logo bán trong suốt: kênh R−G/B−G chỉ là nhiễu ⇒ điểm TB 3 kênh ~0,45 dù đúng chỗ) + K ứng viên/khung + quy hoạch động (DP) theo vết.
+K_UNG, VAN_MEM, PHAT_NHAY, PHAT_TRAN = 8, 40.0, 60.0, 0.15   # DP: vượt VAN_MEM px/khung phạt (d−VAN_MEM)/PHAT_NHAY, trần PHAT_TRAN (cho phép nhảy cắt cảnh/đỉnh nảy, tốc độ tới ~190 px/khung)
+DIEM_CHAC, DIEM_YEU, CUA_SO = 0.5, 0.35, 40
 
 
 def kenh(f):
-    f = f.astype(np.float32)
-    return [f.mean(2), f[..., 2] - f[..., 1], f[..., 0] - f[..., 1]]
+    """Thông cao xám (σ=3): bỏ nền chậm, giữ nét mặt/viền logo."""
+    g = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    return [g - cv2.GaussianBlur(g, (0, 0), 3)]
 
 
 def doc_khung(video):
@@ -38,44 +41,104 @@ def doc_khung(video):
     return out, c.get(cv2.CAP_PROP_FPS) or 30.0
 
 
-def khop(f, T, hop=None):
-    """(điểm, cx, cy) tâm hộp mẫu tốt nhất; hop = (X0, Y0, X1, Y1) giới hạn vùng tìm."""
-    th, tw = T[0].shape
-    X0, Y0, X1, Y1 = hop or (0, 0, f.shape[1], f.shape[0])
-    if X1 - X0 < tw or Y1 - Y0 < th:
-        return 0.0, np.nan, np.nan
-    s = sum(cv2.matchTemplate(k[Y0:Y1, X0:X1], t, cv2.TM_CCOEFF_NORMED) for k, t in zip(kenh(f), T)) / 3
-    _, m, _, p = cv2.minMaxLoc(s)
-    return float(m), X0 + p[0] + tw / 2, Y0 + p[1] + th / 2
+def _parab(s, p):
+    """Dời dưới điểm ảnh (dx, dy) của đỉnh p=(x,y) trên bản đồ điểm s (parabol 3 điểm mỗi trục)."""
+    d = [0.0, 0.0]
+    if 0 < p[0] < s.shape[1] - 1:
+        a, b, c = s[p[1], p[0] - 1], s[p[1], p[0]], s[p[1], p[0] + 1]
+        d[0] = 0.5 * (a - c) / (a - 2 * b + c) if a - 2 * b + c < 0 else 0.0
+    if 0 < p[1] < s.shape[0] - 1:
+        a, b, c = s[p[1] - 1, p[0]], s[p[1], p[0]], s[p[1] + 1, p[0]]
+        d[1] = 0.5 * (a - c) / (a - 2 * b + c) if a - 2 * b + c < 0 else 0.0
+    return d
+
+
+def ban_do_diem(hs, T, pad, gx=None, gy=None, ban_kinh=None):
+    """Bản đồ điểm TM_CCOEFF_NORMED trung bình các video. hs[v] = thông cao đã ĐỆM `pad` px mỗi mép (logo cắt mép vẫn khớp được).
+    Có (gx, gy, ban_kinh): chỉ tìm tâm trong ±ban_kinh quanh đó. Trả (bản đồ, toạ độ X của tâm ứng ô 0, toạ độ Y)."""
+    th, tw = T.shape
+    X0 = Y0 = 0
+    X1, Y1 = hs[0].shape[1], hs[0].shape[0]
+    if gx is not None:
+        X0, Y0 = max(0, int(gx - tw / 2 + pad) - ban_kinh), max(0, int(gy - th / 2 + pad) - ban_kinh)
+        X1, Y1 = min(X1, X0 + tw + 2 * ban_kinh + 2), min(Y1, Y0 + th + 2 * ban_kinh + 2)
+    s = sum(cv2.matchTemplate(h[Y0:Y1, X0:X1], T, cv2.TM_CCOEFF_NORMED) for h in hs) / len(hs)
+    return s, X0 - pad + tw / 2, Y0 - pad + th / 2
+
+
+def ung_vien(s, ox, oy, k=K_UNG, bk=22):
+    """k đỉnh cao nhất (điểm, cx, cy) dưới điểm ảnh, triệt phi cực đại bán kính bk."""
+    s2, out = s.copy(), []
+    for _ in range(k):
+        _, m, _, p = cv2.minMaxLoc(s2)
+        dx, dy = _parab(s, p)
+        out.append((float(m), ox + p[0] + dx, oy + p[1] + dy))
+        cv2.circle(s2, p, bk, -2, -1)
+    return out
+
+
+def duong_dp(C):
+    """C (n,K,3) ⇒ vết (n,3) tối đa tổng điểm − phạt nhảy. Phạt trần ⇒ nhảy 1 khung (cắt cảnh) rẻ, đỉnh nảy 190 px/khung vẫn qua."""
+    n, K = C.shape[:2]
+    cost, bp = np.zeros((n, K)), np.zeros((n, K), int)
+    cost[0] = -C[0, :, 0]
+    for i in range(1, n):
+        d = np.hypot(C[i, :, None, 1] - C[i - 1, None, :, 1], C[i, :, None, 2] - C[i - 1, None, :, 2])
+        t = cost[i - 1][None, :] + np.minimum(np.maximum(d - VAN_MEM, 0) / PHAT_NHAY, PHAT_TRAN)
+        bp[i], cost[i] = t.argmin(1), t.min(1) - C[i, :, 0]
+    k = int(cost[-1].argmin()); p = [k]
+    for i in range(n - 1, 0, -1):
+        k = bp[i, k]; p.append(k)
+    p = p[::-1]
+    return np.array([C[i, p[i]] for i in range(n)])
+
+
+def do_vet(hs, T, pad):
+    n = len(hs[0])
+    C = np.array([ung_vien(*ban_do_diem([h[i] for h in hs], T, pad)) for i in range(n)])
+    return duong_dp(C)
+
+
+def mau_trung_vi(hs, vet, th, tw, pad):
+    """Mẫu tự dựng: trung vị các mảnh thông cao quanh vị trí vết ở nửa khung điểm cao nhất ⇒ nền trôi mất, logo ở lại (không lệ thuộc nền ảnh mẫu)."""
+    ok = np.argsort(-vet[:, 0])[:max(8, len(vet) // 2)]
+    cr = []
+    for i in ok:
+        for h in hs:
+            x0, y0 = int(round(vet[i, 1] - tw / 2)) + pad, int(round(vet[i, 2] - th / 2)) + pad
+            m = h[i][y0:y0 + th, x0:x0 + tw]
+            if m.shape == (th, tw):
+                cr.append(m)
+    return np.median(cr, axis=0).astype(np.float32)
 
 
 def do_duong(videos_khung, T):
-    """km[v] = (n,3) điểm/cx/cy; bảng gộp (n,2) + cờ nguồn (2 chắc, 1 cửa sổ, 0 nội suy)."""
-    km = [np.array([khop(f, T) for f in kh]) for kh in videos_khung]
-    n = min(len(k) for k in km)
-    km = [k[:n] for k in km]
-    if len(km) > 1:
-        lech = np.max([np.hypot(k[:, 1] - km[0][:, 1], k[:, 2] - km[0][:, 2]) for k in km[1:]], axis=0)
-        chac = (lech <= NGUONG_TRUNG) & (np.min([k[:, 0] for k in km], axis=0) >= 0.6)
-    else:
-        chac = km[0][:, 0] >= DIEM_CHAC_1
-    best = np.argmax([k[:, 0] for k in km], axis=0)
-    d = np.array([km[best[i]][i] for i in range(n)])
-    tt = np.arange(n); nguon = chac.astype(int) * 2
-    gx, gy = np.interp(tt, tt[chac], d[chac, 1]), np.interp(tt, tt[chac], d[chac, 2])
-    hw, hh = T[0].shape[1] / 2, T[0].shape[0] / 2
+    """(km, bang (n,2), nguon (n,)): 2 lượt (mẫu người ⇒ mẫu trung vị tự dựng), DP, rồi chắc = điểm ≥ DIEM_CHAC (không loại khung nhảy lệch lẻ: có thật);
+    khung còn lại khớp lại trong cửa sổ ±CUA_SO quanh nội suy; vẫn yếu (< DIEM_YEU) ⇒ nội suy. nguon: 2 chắc, 1 cửa sổ, 0 nội suy."""
+    n = min(len(k) for k in videos_khung)
+    th, tw = T[0].shape
+    pad = max(th, tw) // 2 + 4
+    hs = [[np.pad(kenh(f)[0], pad) for f in kh[:n]] for kh in videos_khung]
+    T0 = T[0]
+    vet = do_vet(hs, T0, pad)
+    T1 = mau_trung_vi(hs, vet, th, tw, pad)
+    vet = do_vet(hs, T1, pad)
+    sc, x, y = vet[:, 0], vet[:, 1].copy(), vet[:, 2].copy()
+    # KHÔNG loại "đốm lẻ": video 76 có khung logo nhảy lệch 1 khung thật (khung 86/257), điểm cao + soi mắt xác nhận ⇒ chỉ tin điểm
+    chac = sc >= DIEM_CHAC
+    nguon = chac.astype(int) * 2
+    tt = np.arange(n)
+    gx, gy = np.interp(tt, tt[chac], x[chac]), np.interp(tt, tt[chac], y[chac])
     for i in tt[~chac]:
-        tot = (0.0, gx[i], gy[i])
-        for kh in videos_khung:
-            f = kh[i]; X0, Y0 = int(max(gx[i] - hw - CUA_SO, 0)), int(max(gy[i] - hh - CUA_SO, 0))
-            r = khop(f, T, (X0, Y0, int(min(gx[i] + hw + CUA_SO, f.shape[1])), int(min(gy[i] + hh + CUA_SO, f.shape[0]))))
-            if r[0] > tot[0]:
-                tot = r
-        if tot[0] >= DIEM_YEU:
-            d[i, 1:], nguon[i] = tot[1:], 1
+        s, ox, oy = ban_do_diem([h[i] for h in hs], T1, pad, gx[i], gy[i], CUA_SO)
+        _, m, _, p = cv2.minMaxLoc(s)
+        if m >= DIEM_YEU:
+            dx, dy = _parab(s, p)
+            x[i], y[i], nguon[i], sc[i] = ox + p[0] + dx, oy + p[1] + dy, 1, m
         else:
-            d[i, 1:] = gx[i], gy[i]
-    return km, d[:, 1:], nguon
+            x[i], y[i] = gx[i], gy[i]
+    km = [np.c_[sc, x, y]]
+    return km, np.c_[x, y], nguon
 
 
 def cat(f, cx, cy):
@@ -84,15 +147,18 @@ def cat(f, cx, cy):
 
 
 def uoc_logo(videos_khung, bang, canh):
-    """(a, aC, vung) theo cách uoc_logo_lynix; chỉ khung tâm đủ xa biên."""
+    """(a, aC, vung, số khung) theo cách uoc_logo_lynix; chỉ khung có vùng logo + vòng ngoài nằm hẳn trong khung."""
     vung = np.zeros((S, S), np.uint8); vung[H - canh // 2:H + canh // 2, H - canh // 2:H + canh // 2] = 1
     vong = cv2.dilate(vung, np.ones((13, 13))) - vung
-    SJ, SI, W = [], [], []
+    m = canh // 2 + 8   # chỉ cần vùng + vòng ngoài nằm trong khung (logo sát mép vẫn dùng được; phần phản chiếu ở xa hơn m bị mặt nạ vung/vòng loại)
+    SJ, SI, W, DEN = [], [], [], []
     for kh in videos_khung:
         for i, f in enumerate(kh[:len(bang)]):
             cx, cy = bang[i]
-            if H < cx < f.shape[1] - H and H < cy < f.shape[0] - H:
+            if m < cx < f.shape[1] - m and m < cy < f.shape[0] - m:
                 cr = cat(f, cx, cy); sd = cr[vong == 1].astype(np.float32).std(0).mean()
+                if cr[vong == 1].mean() < 2 and cr[vong == 1].max() < 12:   # nền ĐEN: J = aC đúng (không cần đoán nền)
+                    DEN.append(cr.astype(np.float32))
                 SJ.append(cr.astype(np.float32)); SI.append(cv2.inpaint(cr, vung, 8, cv2.INPAINT_TELEA).astype(np.float32))
                 W.append(1 / (1 + (sd / 6) ** 2))
     SJ, SI, W = np.array(SJ), np.array(SI), np.array(W)[:, None, None, None]
@@ -101,7 +167,10 @@ def uoc_logo(videos_khung, bang, canh):
         Wn = w / w.sum(0); Im = (Wn * SI).sum(0); Jm = (Wn * SJ).sum(0)
         Bc = (Wn * (SI - Im) * (SJ - Jm)).sum(0) / ((Wn * (SI - Im) ** 2).sum(0) + 1e-6); A = Jm - Bc * Im
         res = SJ - (A + Bc * SI); s = np.median(abs(res), axis=0) * 1.5 + 2; w = W * (1 / (1 + (res / s) ** 2))
-    a = np.clip(1 - Bc, 0, 0.98); a[vung == 0] = 0; A[vung == 0] = 0
+    a = np.clip(1 - Bc, 0, 0.98); a[vung == 0] = 0
+    if len(DEN) >= 5:   # ≥5 khung nền đen (cảnh tối / chuyển cảnh): aC = trung vị J thẳng (hồi quy chỉ còn dùng cho a) — gỡ sạch chữ/nét mảnh hơn hẳn
+        A = np.median(DEN, axis=0)
+    A[vung == 0] = 0
     return a.astype(np.float32), A.astype(np.float32), vung, len(W)
 
 
