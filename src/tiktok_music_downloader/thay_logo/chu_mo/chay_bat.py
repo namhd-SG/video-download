@@ -27,9 +27,10 @@ class KhongChe(Exception):
     """Dò xong nhưng không đủ điều kiện giao bản che (lý do trong `args[0]`) ⇒ rơi v2."""
 
 
-def chay_video(video: str, dau_ra: str, ffmpeg: str, dong_ho: DongHo, luong: int = 2) -> dict:
+def chay_video(video: str, dau_ra: str, ffmpeg: str, dong_ho: DongHo, luong: int = 2, nguon_render: str | None = None) -> dict:
     """Ghi `dau_ra` (đã che chữ). Trả {giay, cong, khoa_co, k_p5_50_95, so_khung, khung_go, khung_chi_de, khung_giu, khung_chu}.
-    Ném KhongChe | QuaNganSach | ValueError | IOError | RuntimeError (xoá `dau_ra` dở)."""
+    Ném KhongChe | QuaNganSach | ValueError | IOError | RuntimeError (xoá `dau_ra` dở).
+    `nguon_render`: video để gỡ+đè lên (mặc định = `video`); truyền đầu ra v2/quỹ đạo đã có ⇒ giữ phần logo khác đã che (dò/ước k vẫn trên gốc)."""
     vt = dinh_vi(video, dong_ho)
     dong_ho.ghi("dinh_vi")
     if not (np.round(vt[:, 3]) < 3).any():
@@ -56,6 +57,6 @@ def chay_video(video: str, dau_ra: str, ffmpeg: str, dong_ho: DongHo, luong: int
     ch = nap("go")
     KK, kq = uoc_k_ca_video(video, vt, ch, dong_ho)
     dong_ho.ghi("uoc_k")
-    r = render_chu(video, dau_ra, ffmpeg, vt, KK, ch, dong_ho, luong)
+    r = render_chu(nguon_render or video, dau_ra, ffmpeg, vt, KK, ch, dong_ho, luong)
     dong_ho.ghi("render")
     return dict(giay=dict(dong_ho.moc), cong=cong, khoa_co=kc, k_p5_50_95=kq, **r)

@@ -19,7 +19,7 @@ log = logging.getLogger(__name__)
 
 
 def chay_bat(video: str, dau_ra: str, ffmpeg: str, qd_trang_thai: str | None, con_lai_giay: Callable[[], float],
-             luong: int = 2) -> tuple[dict, dict | None]:
+             luong: int = 2, nguon_render: str | None = None) -> tuple[dict, dict | None]:
     """Trả (cột `ch_*`, khung_chu | None). khung_chu ≠ None ⇔ `dau_ra` đã là bản che chữ ({n: [{x,y,w,h}]} vùng logo cũ các khung gỡ).
     `con_lai_giay()` gọi SAU bộ nhận (nhận ăn ~80 s ngân sách chung)."""
     t0 = time.monotonic()
@@ -38,7 +38,7 @@ def chay_bat(video: str, dau_ra: str, ffmpeg: str, qd_trang_thai: str | None, co
             cot["ch_ly_do"] = "qua_ngan_sach"
             return cot, None
         dh = DongHo(ngan)
-        r = chay_video(video, str(tam), ffmpeg, dh, luong)
+        r = chay_video(video, str(tam), ffmpeg, dh, luong, nguon_render=nguon_render)
         giay = {"nhan": giay_nhan, **r["giay"]}
         moi = dict(ch_quyet_dinh="render_chu", ch_ly_do="", ch_giay_dinh_vi=round(sum(giay.get(k, 0) for k in ("dinh_vi", "lap", "khoa_co")), 1),
                    ch_giay_render=round(giay.get("uoc_k", 0) + giay.get("render", 0), 1), ch_so_khoang=len(r["khoa_co"]["doan"]),

@@ -150,8 +150,10 @@ def _con_lai_qd(giay_video: float, da_qua: float) -> float:
 
 
 def _con_lai_chu(giay_video: float, da_qua: float) -> float:
-    """Ngân sách nhánh chữ `bat` = min(0,8·trần job, 600 s) trừ giây đã dùng (v2 + bộ nhận). Đo B4 (84 s, M-mini dev): dò vết ~85 s + lấp/cộng dồn
-    ~110–240 s + khoá cỡ 20 s + render 30 s ⇒ ~300–420 s sau nhận: trần 360 s của `_con_lai_qd` làm B4 rơi v2 gần như chắc."""
+    """Ngân sách nhánh chữ `bat` = min(0,8·trần job, 600 s) trừ giây ĐÃ DÙNG TỪ LÚC VÀO NHÁNH CHỮ (gồm bộ nhận, KHÔNG gồm v2). Đo B4 (84 s,
+    M-mini dev): dò vết ~85 s + lấp/cộng dồn ~110–240 s + khoá cỡ 20 s + render 30 s ⇒ ~300–420 s sau nhận: trần 360 s của `_con_lai_qd` làm B4
+    rơi v2 gần như chắc. Không trừ giây v2 (08/12, job 21 v154): từ PR #158 hạt giống 1–2 box dò cả video ⇒ v2 ~340 s ăn hết ngân sách chữ dù
+    chữ chỉ cần ~290 s. Đổi lại 1 video tối đa ~v2 + 600 s (user chốt "che được là chính")."""
     return min(0.8 * max(600.0, 10.0 * giay_video), 600.0) - da_qua
 
 
@@ -200,6 +202,26 @@ def _de_them_vet_v2(ra: str, khung: dict, ffmpeg: str, kq: KetQuaVideo | None) -
         Path(tam).replace(ra)
         return
     Path(tam).unlink(missing_ok=True)
+
+
+def _hop_khung(*cac: dict) -> dict:
+    """Hợp các mặt nạ {khung: [box]}."""
+    out: dict = {}
+    for k in cac:
+        for i, es in (k or {}).items():
+            out.setdefault(i, []).extend(es)
+    return out
+
+
+def _moi_box_duoc_che(boxes: list[BoxMoi], *cac_khung: dict, lan: int = 3, ty_le: float = 0.5) -> bool:
+    """Mọi box agy/tay có ≥ `ty_le` diện tích nằm trong một vùng đã che ở khung của nó (±`lan` khung). Không có box ⇒ True."""
+    hop = _hop_khung(*cac_khung)
+    for b in boxes:
+        dt = max(1, b.w * b.h)
+        if not any(max(0, min(b.x + b.w, e["x"] + e["w"]) - max(b.x, e["x"])) * max(0, min(b.y + b.h, e["y"] + e["h"]) - max(b.y, e["y"]))
+                   >= ty_le * dt for i in range(b.khung - lan, b.khung + lan + 1) for e in hop.get(i, ())):
+            return False
+    return True
 
 
 def _anh_thu_bong(video: str, cot_qd: dict, thu_muc: Path) -> dict:
@@ -278,10 +300,17 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
         cot_ch: dict = {}
         if chu_mo.che_do() == "bat" and not vet_cu and not mien_tay:
             giay_video = nguon.so_khung() / (nguon.fps or 30.0)
+            # gỡ+đè chữ LÊN đầu ra v2/quỹ đạo đã có (nếu có) ⇒ không mất logo khác đã che (review 08/12 #1)
+            t_chu = time.time()
             cot_ch, khung_chu = chu_bat(video, dau_ra, ffmpeg, cot_qd.get("qd_trang_thai"),
-                                        lambda: _con_lai_chu(giay_video, time.time() - t0), LUONG_OPENCV)
-            if khung_chu is not None:  # dau_ra giờ là bản che chữ: ảnh trước/sau lấy vùng logo của nó, không phải của v2
-                ra, khung, qd_rieng = dau_ra, khung_chu, True
+                                        lambda: _con_lai_chu(giay_video, time.time() - t_chu), LUONG_OPENCV, nguon_render=ra)
+            if khung_chu is not None:
+                if ra is not None or _moi_box_duoc_che(boxes, khung, khung_chu):
+                    # ảnh trước/sau lấy HỢP vùng logo v2 + vùng chữ
+                    ra, khung, qd_rieng = dau_ra, _hop_khung(khung, khung_chu), True
+                else:  # v2 chờ người và còn box agy ngoài vùng chữ (logo khác) ⇒ không giao `render`; chờ người = không file (#2)
+                    Path(dau_ra).unlink(missing_ok=True)
+                    cot_ch.update(ch_quyet_dinh="v2", ch_ly_do="con_box_ngoai_vung_chu")
         cap_anh: dict = {}
         try:  # ảnh trước/sau chỉ để người duyệt xem: hỏng thì ghi log, video vẫn xong (hộp duyệt rơi về ảnh soi)
             cap_anh = tao_cap_truoc_sau(video, ra, khung, boxes, nguon.so_khung(), d) or {}

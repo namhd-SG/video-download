@@ -312,3 +312,73 @@ def test_tai_nguyen_bat_di_kem_package():
     tn = mo_hinh.TAI_NGUYEN
     assert (tn / "learna_go.npz").stat().st_size > 1000 and cv2.imread(str(tn / "logo_chu_tran.png"), -1).shape[2] == 4
     assert '"tai_nguyen/chu/*.png"' in (Path(__file__).resolve().parent.parent / "pyproject.toml").read_text()
+
+
+def _clip_xu_ly(tmp_path):
+    from tiktok_music_downloader.watermark import find_ffmpeg
+    ff = find_ffmpeg()
+    if ff is None:
+        pytest.skip("không có ffmpeg")
+    from thay_logo_tong_hop import tao_clip
+    clip = tao_clip(n=40)
+    p = tmp_path / "goc.mp4"
+    w = cv2.VideoWriter(str(p), cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (360, 640))
+    for i in range(40):
+        w.write(cv2.cvtColor(clip.nguon.doc(i), cv2.COLOR_GRAY2BGR))
+    w.release()
+    return ff, clip, p
+
+
+def _chu_tot(goi, khung_chu):
+    """chu_bat giả: ghi bản che chữ lên dau_ra, nhớ nguon_render đã truyền."""
+    def f(video, dau_ra, *a, nguon_render=None, **k):
+        goi.append(nguon_render)
+        Path(dau_ra).write_bytes(b"che")
+        return {"ch_quyet_dinh": "render_chu", "ch_ly_do": "", "ch_trang_thai": "khop"}, khung_chu
+    return f
+
+
+def test_moi_box_duoc_che():
+    from tiktok_music_downloader.thay_logo.box_moi import BoxMoi
+    from tiktok_music_downloader.thay_logo.xu_ly_video import _moi_box_duoc_che
+    b = [BoxMoi(khung=10, x=100, y=100, w=40, h=20)]
+    assert _moi_box_duoc_che([], {})
+    assert _moi_box_duoc_che(b, {}, {12: [{"x": 95, "y": 98, "w": 50, "h": 25}]})       # ±3 khung, phủ trọn
+    assert not _moi_box_duoc_che(b, {14: [{"x": 95, "y": 98, "w": 50, "h": 25}]})       # ngoài ±3 khung
+    assert not _moi_box_duoc_che(b, {10: [{"x": 130, "y": 100, "w": 40, "h": 20}]})     # phủ 25% < 50%
+
+
+def test_xu_ly_bat_chu_ve_len_dau_ra_v2(monkeypatch, tmp_path):
+    """Review #1: v2 đã render ⇒ chữ gỡ+đè LÊN đầu ra v2 (nguon_render = đầu ra), không render lại từ gốc làm mất vết v2."""
+    from tiktok_music_downloader.thay_logo import xu_ly_video
+    ff, clip, p = _clip_xu_ly(tmp_path)
+    monkeypatch.delenv("THAY_LOGO_QUY_DAO", raising=False)
+    monkeypatch.setenv(chu_mo.TEN_CO, "bat")
+    goi = []
+    monkeypatch.setattr(xu_ly_video, "chu_bat", _chu_tot(goi, {3: [{"x": 1, "y": 2, "w": 3, "h": 4}]}))
+    ra = tmp_path / "ra.mp4"
+    kq = xu_ly_video.xu_ly(str(p), clip.box_moi(khung=(5, 12, 20, 28, 35)), str(ra), nhat_ky.mo(tmp_path / "log.db"), tmp_path / "f",
+                           nguon_video="drive:x", ffmpeg=ff)
+    assert goi == [str(ra)] and kq["trang_thai"] == "render" and ra.read_bytes() == b"che"
+
+
+@pytest.mark.parametrize("phu, mong", [(True, "render"), (False, "cho_nguoi")])
+def test_xu_ly_bat_v2_cho_nguoi_chi_render_khi_chu_phu_moi_box(monkeypatch, tmp_path, phu, mong):
+    """Review #2: v2 chờ người + chữ khop ⇒ chỉ `render` khi vùng chữ phủ MỌI box; còn box ngoài (logo khác) ⇒ chờ người, không file."""
+    from tiktok_music_downloader.thay_logo import xu_ly_video
+    from tiktok_music_downloader.thay_logo.duong_ong import KetQuaVet, KetQuaVideo
+    ff, clip, p = _clip_xu_ly(tmp_path)
+    monkeypatch.delenv("THAY_LOGO_QUY_DAO", raising=False)
+    monkeypatch.setenv(chu_mo.TEN_CO, "bat")
+    monkeypatch.setattr(xu_ly_video, "chay_loi", lambda *a, **k: KetQuaVideo(vet=[KetQuaVet("cho_nguoi", 5, ly_do="x")], so_box=5, so_cum=1))
+    boxes = clip.box_moi(khung=(5, 12, 20, 28, 35))
+    khung_chu = {b.khung: [{"x": b.x - 2, "y": b.y - 2, "w": b.w + 4, "h": b.h + 4}] for b in (boxes if phu else boxes[:-1])}
+    goi = []
+    monkeypatch.setattr(xu_ly_video, "chu_bat", _chu_tot(goi, khung_chu))
+    ra = tmp_path / "ra.mp4"
+    conn = nhat_ky.mo(tmp_path / "log.db")
+    kq = xu_ly_video.xu_ly(str(p), boxes, str(ra), conn, tmp_path / "f", nguon_video="drive:x", ffmpeg=ff)
+    assert goi == [None] and kq["trang_thai"] == mong and ra.exists() == phu and (kq["dau_ra"] is not None) == phu
+    if not phu:
+        r = conn.execute("SELECT ch_quyet_dinh, ch_ly_do FROM tl_video WHERE id=?", (kq["video_log_id"],)).fetchone()
+        assert tuple(r) == ("v2", "con_box_ngoai_vung_chu")
