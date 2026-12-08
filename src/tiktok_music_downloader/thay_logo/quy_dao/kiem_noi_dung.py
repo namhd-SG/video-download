@@ -33,7 +33,7 @@ TI_MAU = 0.15                    # mẫu "có màu" khi độ lệch chuẩn T(C
 # k_hat (hệ số khớp biên độ) của logo thật 74/90/91 = 1,01–1,16, logo đổi màu/xám ≤ 0,35, âm v25 = 0,14 ⇒ ngưỡng 0,6.
 # R2b: k_hat gộp 3 kênh vẫn lọt logo vàng/lục lam (0,61/0,82) ⇒ đòi thêm k TỪNG KÊNH (Y, Cr, Cb, không trừ TB) ≥ ngưỡng:
 # đổi màu làm lệch dấu ở ít nhất một kênh màu.
-K_HAT_MIN: dict[str, float] = {"icon_xanh_la": 0.6, "icon_lynix": 0.4, "icon_p_tim": 0.6}
+K_HAT_MIN: dict[str, float] = {"icon_xanh_la": 0.6, "icon_lynix": 0.4, "icon_p_tim": 0.6, "icon_mat_54": 0.6, "icon_khien_107": 0.6}
 # Cận dưới k TỪNG KÊNH (Y, Cr, Cb) (mặc định = K_HAT_MIN của mục cho cả 3). Lynix (đỏ, a≈0,2, nền bận) — agy R1b Q2:
 # - Cr là kênh mạnh của logo đỏ: dương thật k_Cr ≥ 0,62 (39 nền goc/v* ghép logo thật) ⇒ đòi ≥ 0,5; logo đỏ NHẠT/TỐI đậm 1,5–2× có k_Cr 0,25–0,49.
 # - Cb yếu (81 gộp 0,19, nhiễu theo bộ khung) ⇒ chỉ đòi KHÔNG ĐỔI DẤU (≥ 0): logo lệch sắc −15° có k_Cb ≤ −0,10.
@@ -46,9 +46,9 @@ TI_CR_Y_MIN: dict[str, float] = {"icon_lynix": 0.6}
 # R3b: k tỉ lệ với độ đục ⇒ logo lạ ĐẬM hơn (a 0,46–1,0, kể cả sai màu) đẩy mọi k vượt cận dưới ⇒ thêm CẬN TRÊN, số phải hữu hạn.
 # Dương thật: 74/90/91 k_hat 1,06–1,16, k_kenh ≤ 1,51; 38 nền goc/v* đè logo thật k_hat ≤ 1,14, k_kenh ≤ 1,81. Lọt R3b: k_hat ≥ 1,46 hoặc kênh ≥ 2,05.
 # lynix: dương 96 khung ≤ 1,26; cùng màu đậm 1,5× = 1,46. p_tim: dương ≤ 1,14 (thật) / 1,09 (ghép); cùng màu đậm 1,5× = 1,48–1,53.
-K_HAT_MAX: dict[str, float] = {"icon_xanh_la": 1.6, "icon_lynix": 1.4, "icon_p_tim": 1.4}
+K_HAT_MAX: dict[str, float] = {"icon_xanh_la": 1.6, "icon_lynix": 1.4, "icon_p_tim": 1.4, "icon_mat_54": 1.4, "icon_khien_107": 1.4}
 # Cận trên k TỪNG KÊNH (Y, Cr, Cb).
-K_KENH_MAX: dict[str, tuple[float, float, float]] = {"icon_xanh_la": (2.0,) * 3, "icon_lynix": (2.0,) * 3, "icon_p_tim": (2.0, 1.3, 1.3)}
+K_KENH_MAX: dict[str, tuple[float, float, float]] = {"icon_xanh_la": (2.0,) * 3, "icon_lynix": (2.0,) * 3, "icon_p_tim": (2.0, 1.3, 1.3), "icon_mat_54": (2.0,) * 3, "icon_khien_107": (2.0,) * 3}
 R_LOI_MIN, R_MAU_MIN = 0.25, 0.10
 # RANH MÀN KẾT (agy R1b Q1): mục có màn kết cố định DUOI_KET_GIAY giả định ranh ở n − m. Video cắt đuôi (thiếu màn kết) ⇒ logo cũ lộ ở
 # m khung cuối; màn kết dài hơn ⇒ gỡ + dán logo mới lên nền sạch. Đo k_hat gộp RANH_SO khung (bước 2) ngay TRƯỚC và ngay SAU ranh:

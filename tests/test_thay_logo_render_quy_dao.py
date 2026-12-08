@@ -20,7 +20,7 @@ from tiktok_music_downloader.thay_logo.quy_dao.tu_the_khung import tu_the_khung 
 from tiktok_music_downloader.watermark import find_ffmpeg  # noqa: E402
 
 FF = find_ffmpeg()
-MUC = ("ho1", "icon_A3", "icon_A67", "icon_A67_B3", "icon_xanh_la", "icon_lynix", "icon_p_tim")
+MUC = ("ho1", "icon_A3", "icon_A67", "icon_A67_B3", "icon_xanh_la", "icon_lynix", "icon_p_tim", "icon_mat_54", "icon_khien_107")
 BEST_HO1 = {"logo": "ho1", "muc": "ho1", "quy_dao": "ho1", "bien_the": "ho1", "quay": "+1", "pha": 0, "z": 22.0, "max": 0.25}
 BEST_B3 = {"logo": "icon_A67", "muc": "icon_A67_B3", "quy_dao": "elip_5s", "bien_the": "elip_5s", "quay": "+1", "pha": 7, "z": 30.0, "max": 0.3}
 
