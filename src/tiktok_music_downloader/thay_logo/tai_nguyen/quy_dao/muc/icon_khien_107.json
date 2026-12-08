@@ -1,0 +1,46 @@
+{
+ "muc": "icon_khien_107",
+ "ghi_chu": "ô vuông mờ + khiên xanh ~44 px (video 107, 08/12). 57% khung tâm cách mép < 50 px ⇒ canh_mep 56 để bước căn không tắt (agy R1b Q4). Ngưỡng nội dung siết 08/12 (dương thật + 39 nền ghép, lề 0,03).",
+ "thu_tu": 2,
+ "pose": "icon_khien_107_pose.json",
+ "fps_goc": 30.0,
+ "duoi_khong_ro": true,
+ "duoi_ket_giay": 0,
+ "bat_cho_phep": true,
+ "chan_luon": true,
+ "co_render": true,
+ "nguon_render": "loat-261208/m107/logo_icon_khien_107.npz",
+ "cau_hinh": {
+  "loai": "mo",
+  "canh_moi": 62,
+  "duc": 0.3,
+  "goc_bu": 0.0,
+  "sm": 0.0,
+  "cho_phep_bat": true,
+  "can_du_logo": [
+   "logo"
+  ],
+  "can": {
+   "mat_na": "vuong",
+   "R": 4,
+   "canh_mep": 56,
+   "dg": 0.0,
+   "diem_min": 0.3,
+   "dich_max": 5.0
+  }
+ },
+ "kiem_noi_dung": {
+  "k_hat_min": 0.87,
+  "k_hat_max": 1.17,
+  "k_kenh_min": [
+   0.82,
+   0.84,
+   0.78
+  ],
+  "k_kenh_max": [
+   1.17,
+   1.19,
+   1.16
+  ]
+ }
+}

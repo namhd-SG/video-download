@@ -1,0 +1,25 @@
+{
+ "muc": "icon_75",
+ "ghi_chu": "ảnh vuông KÍN ~57 px vừa xoay (−2,4°/khung) vừa bay, chu kỳ 150 khung (video 75, 08/12). PHỦ KÍN: J = aC + (1−a)·nền không gỡ được ⇒ KHÔNG gỡ, dán logo mới ĐỤC (duc=1), vùng đục 0,826·canh_moi ≥ đường chéo + lề.",
+ "thu_tu": 3,
+ "pose": "icon_75_pose.json",
+ "fps_goc": 30.0,
+ "duoi_khong_ro": true,
+ "duoi_ket_giay": 0,
+ "bat_cho_phep": true,
+ "chan_luon": true,
+ "co_render": false,
+ "cau_hinh": {
+  "loai": "kin",
+  "canh_moi": 112,
+  "duc": 1.0,
+  "goc_bu": 0.0,
+  "sm": 0.0,
+  "cho_phep_bat": true,
+  "can_du_logo": [
+   "logo"
+  ],
+  "phu_kin": true,
+  "can": null
+ }
+}

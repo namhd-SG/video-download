@@ -3,7 +3,8 @@
 
   python scripts/dong_goi_quy_dao_render.py [--kho /Volumes/DevSSD/offload/thay-logo-ref-261130] [--ra <thư mục render>]
 
-Ra: bd_<mục>.npz cho ĐÚNG 9 mục (ho1, icon_A3, icon_A67, icon_A67_B3, icon_xanh_la, icon_lynix, icon_p_tim, icon_mat_54, icon_khien_107; KHÔNG A4, KHÔNG learna) khoá a, aC (float32 [S,S,3], savez_compressed — không
+Ra: bd_<mục>.npz cho 7 mục khai bằng code (NGUON dưới: ho1, icon_A3, icon_A67, icon_A67_B3, icon_xanh_la, icon_lynix, icon_p_tim; KHÔNG A4, KHÔNG learna)
++ MỌI mục manifest `tai_nguyen/quy_dao/muc/<mục>.json` có `co_render: true` (tự nhận, nguồn lấy từ `nguon_render` của manifest; thiếu ⇒ dừng) khoá a, aC (float32 [S,S,3], savez_compressed — không
 uint8/float16 vì aC/max(a,1e-3) khuếch đại sai số lượng tử ở mép a≈0,05–0,2) + muc, logo, nguon, sha; LOGO_vuong.png; k_ho1.json; MANIFEST.json.
 `aC` PHẢI lấy từ npz nguồn (có màu, có giá trị âm nhỏ); L0 của thư viện R1 không đủ thay.
 """
@@ -30,10 +31,21 @@ NGUON = {  # mục -> npz nguồn (tương đối kho)
     "icon_lynix": "lynix-do-261207/do/logo_lynix.npz",
     # chữ P tím (82/83, 08/12): p-tim-261208/do/uoc_logo_p.py (CANH=96, DY=14) theo bảng đường bay thô bang_p.npy
     "icon_p_tim": "p-tim-261208/do/logo_p_tim.npz",
-    # mục 1 video đo bằng scripts/them_muc_quy_dao.py (08/12)
-    "icon_mat_54": "loat-261208/m54/logo_icon_mat_54.npz",
-    "icon_khien_107": "loat-261208/m107/logo_icon_khien_107.npz",
 }
+MUC_MANIFEST = LIB_R1 / "muc"
+
+
+def nguon_tu_manifest() -> dict[str, str]:
+    """Mục khai bằng dữ liệu cần bản đồ render (manifest co_render=true) -> npz nguồn (`nguon_render`)."""
+    out: dict[str, str] = {}
+    for p in sorted(MUC_MANIFEST.glob("*.json"), key=lambda p: (json.loads(p.read_text(encoding="utf-8")).get("thu_tu", 1000), p.stem)):
+        d = json.loads(p.read_text(encoding="utf-8"))
+        if d.get("co_render"):
+            if not d.get("nguon_render"):
+                raise SystemExit(f"{p.name}: co_render=true nhưng thiếu nguon_render (npz nguồn tương đối kho)")
+            out[d["muc"]] = d["nguon_render"]
+    return out
+
 SAO_CHEP = {"LOGO_vuong.png": "logo-moi/LOGO_vuong.png", "k_ho1.json": "ho1/k_ho1.json"}
 
 
@@ -48,7 +60,7 @@ def main() -> None:
     kho, ra = Path(ap.parse_args().kho), Path(ap.parse_args().ra)
     ra.mkdir(parents=True, exist_ok=True)
     mf: dict = {"ghi_chu": "dựng bởi scripts/dong_goi_quy_dao_render.py; sha256 = băm tệp; noi_dung_sha = băm a+aC (ổn định dù zip đổi dấu thời gian)", "tep": {}}
-    for muc, rel in NGUON.items():
+    for muc, rel in {**NGUON, **nguon_tu_manifest()}.items():
         src = kho / rel
         z = np.load(src, allow_pickle=False)
         a, aC = np.ascontiguousarray(z["a"], np.float32), np.ascontiguousarray(z["aC"], np.float32)

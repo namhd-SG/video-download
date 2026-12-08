@@ -1,0 +1,27 @@
+{
+ "muc": "icon_mat_76",
+ "ghi_chu": "ô mặt người bo góc ~73 px bán trong suốt (a ~0,55), không xoay, bay nhanh dọc mép (video 76, 08/12). Gỡ kiểu 'mo' lộ chữ 'AI' ⇒ PHỦ KÍN; đục 0,811·104 ≈ 84 px ≥ 73 + lề 5 px. Cổng NCC thông cao max(L0, L1), lõi 60 px (agy R1b Q5b).",
+ "thu_tu": 4,
+ "pose": "icon_mat_76_pose.json",
+ "fps_goc": 30.0,
+ "duoi_khong_ro": true,
+ "duoi_ket_giay": 0,
+ "bat_cho_phep": true,
+ "chan_luon": true,
+ "co_render": false,
+ "cau_hinh": {
+  "loai": "kin",
+  "canh_moi": 104,
+  "duc": 1.0,
+  "goc_bu": 0.0,
+  "sm": 0.0,
+  "cho_phep_bat": true,
+  "can_du_logo": [
+   "logo"
+  ],
+  "phu_kin": true,
+  "can": null,
+  "ncc_thong_cao": true,
+  "ncc_q": 30
+ }
+}
