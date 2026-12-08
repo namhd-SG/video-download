@@ -14,7 +14,7 @@ import numpy as np
 from .box_moi import BoxMoi
 from .chu_phu_de import mat_na_chu
 from .dinh_vi import ti_le_phu_de
-from .kiem_hinh import san_hinh
+from .kiem_hinh import CHAN_HINH as CHAN_HINH_KIEM, san_hinh
 
 # Cổng phụ đề cũ (ĐP-1437): tấm nền A2 nới 4px chồng chữ trắng viền đen >3% ⇒ thử co về box chữ cũ +2px; vẫn chồng ⇒ bỏ.
 PHU_DE_TI_LE, PAD_TAM_NEN, PAD_CHAT = 0.03, 4, 2
@@ -269,8 +269,10 @@ def de_khi_biet_cho(track: list[dict]) -> int:
     lấp KẸP giữa hai neo sạch mà tâm đi ≤ TOC_DO_KEP_TOI_DA px/khung. Neo sạch = khung dò thật, không `hinh_hut`, điểm ≥ sàn hình
     của vết hoặc `quy_dao` (neo nhiễu đơn lẻ từng kéo cả đoạn lấp sai chỗ).
 
-    Khung bị KIỂM HÌNH chặn KHÔNG đè: đo 22/10 trên 40 video Test3, đè cả chúng làm hiện 2 logo (logo cũ lộ chỗ khác, logo mới dán
-    lên chỗ trống) ở 2/10 ô mẫu; riêng cổng nội dung: lộ có toạ độ 1039 → 740 khung, user chấm 40/40 chỗ đè đúng. Trả số khung đè lại."""
+    Khung bị KIỂM HÌNH chặn (`hidden_hinh`) — user chốt 08/12 17:1x ("che gì cũng được, quan trọng là che được"; job 21 v160: 172/1514
+    khung hidden_hinh khi logo chạy qua phụ đề ⇒ lộ logo cũ = nháy): đè lại khi KẸP giữa hai neo sạch ≤ TOC_DO_KEP_TOI_DA px/khung,
+    kể cả khung còn score. Giữ chặn khung `hinh_hut` (vết nhảy sang chỗ khác — chỗ đó thật sự không có logo) và khung không kẹp.
+    Đánh đổi đã biết (đo 22/10, Test3): đè khung kiểm hình từng hiện 2 logo ở 2/10 ô mẫu — user chấp nhận để hết nháy. Trả số khung đè lại."""
     san = san_hinh(track)
     neo = [i for i, e in enumerate(track) if e.get("score") is not None and "x" in e and "hinh_hut" not in e
            and (e.get("quy_dao") or san is None or e["score"] >= san)]
@@ -280,13 +282,14 @@ def de_khi_biet_cho(track: list[dict]) -> int:
 
     de = 0
     for i, e in enumerate(track):
-        if e.get("state") not in CAC_CONG_NOI_DUNG or "x" not in e:
+        hinh = e.get("state") == CHAN_HINH_KIEM
+        if not (e.get("state") in CAC_CONG_NOI_DUNG or (hinh and "hinh_hut" not in e)) or "x" not in e:
             continue
-        if e.get("score") is None:
-            j = bisect.bisect_left(neo, i)  # khung lấp không có score ⇒ không nằm trong `neo` ⇒ neo[j] > i
-            if j == 0 or j == len(neo):
+        if e.get("score") is None or hinh:  # phải KẸP: neo gần nhất trước (< i) và sau (> i), chính nó không tính
+            truoc, sau = bisect.bisect_left(neo, i), bisect.bisect_right(neo, i)
+            if truoc == 0 or sau == len(neo):
                 continue
-            a, b = neo[j - 1], neo[j]
+            a, b = neo[truoc - 1], neo[sau]
             fa, fb = track[a]["frame"], track[b]["frame"]
             if float(np.hypot(*np.subtract(tam(track[a]), tam(track[b])))) / max(1, fb - fa) > TOC_DO_KEP_TOI_DA:
                 continue

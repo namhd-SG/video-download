@@ -222,9 +222,17 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
             nhat_ky.ghi_vet(conn, vid, k, v)
         khung = render.gom_khung_render([v.khung_render for v in vets])
         ra = None
+        qd_rieng = False  # quỹ đạo tự vẽ khi lõi v2 không ra `render`
         if qd is not None and qd.quyet_dinh == "render_qd" and not (kq and kq.trang_thai == "render" and khung):
-            # render_qd dựa vết v2 cho tl_vet/track/ảnh trước-sau ⇒ lõi v2 không ra `render` thì không render gì; nhật ký ghi đúng
-            cot_qd.update(qd_quyet_dinh="v2", qd_ly_do="tracker_khong_render")
+            # User chốt 08/12 ("che được là chính"; job 21 v156 icon_A67_B3 z 48, v159 icon_lynix z 35 bị bỏ chỉ vì lõi v2 trượt):
+            # render_quy_dao chỉ cần video + kết quả nhận ⇒ vẽ luôn. Không có vết v2 ⇒ không có track/ảnh trước-sau v2 (chỉ nhật ký).
+            # Render lỗi/quá ngân sách ⇒ _thu_render_qd đã ghi qd_quyet_dinh='v2' + lý do; video về cho_nguoi như cũ.
+            ra = _thu_render_qd(video, dau_ra, ffmpeg, best, cot_qd, ngan_sach=_con_lai_qd(nguon.so_khung() / (nguon.fps or 30.0), time.time() - t0))
+            if ra is None and cot_qd.get("qd_quyet_dinh") == "render_qd":
+                cot_qd.update(qd_quyet_dinh="v2", qd_ly_do="tracker_khong_render")
+            qd_rieng = ra is not None
+            if qd_rieng:
+                cot_qd.update(qd_ly_do="khong_can_v2")
         if kq and kq.trang_thai == "render" and khung:
             if qd is not None and qd.quyet_dinh == "render_qd":  # lỗi/quá ngân sách ⇒ rơi v2 (file dở đã xoá), ghi lý do
                 ra = _thu_render_qd(video, dau_ra, ffmpeg, best, cot_qd, ngan_sach=_con_lai_qd(nguon.so_khung() / (nguon.fps or 30.0), time.time() - t0))
@@ -248,6 +256,8 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
             if cot_qd.get("qd_trang_thai") == "khop" and not vet_cu and not mien_tay:  # R3: ảnh thử, KHÔNG đổi dau_ra/qd_trang_thai
                 cot_qd.update(_anh_thu_bong(video, cot_qd, d / "anh_thu"))
         trang_thai, ly_do = (kq.trang_thai, kq.ly_do) if kq else ("cho_nguoi", f"quỹ đạo (bat) giao người: {qd.ly_do}")
+        if qd_rieng:
+            trang_thai, ly_do = "render", ""
         # nhánh chữ mờ bay ở chế độ `bong` (độc lập cờ quỹ đạo): chỉ GHI NHẬT KÝ `ch_*`; bỏ qua lượt có vết cũ / box tay (plan §2)
         cot_ch = (chu_mo.danh_gia_bong(video, cot_qd.get("qd_trang_thai"))
                   if chu_mo.che_do() == "bong" and not vet_cu and not mien_tay else {})
