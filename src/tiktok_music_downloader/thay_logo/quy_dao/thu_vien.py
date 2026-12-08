@@ -20,10 +20,13 @@ THU_MUC = Path(__file__).resolve().parent.parent / "tai_nguyen" / "quy_dao"
 KHUNG_GOC = (720, 1280)  # (rộng, cao) hệ toạ độ mọi bảng quỹ đạo
 
 # Quỹ đạo là bảng ĐO THÔ theo số khung (không tuần hoàn): không co giãn, không nhịp đều theo cung.
-BANG_THO = frozenset({"ho1", "icon_xanh_la"})
+BANG_THO = frozenset({"ho1", "icon_xanh_la", "icon_lynix"})
 # Bảng thô mà NGOÀI miền đo (NaN đuôi / quá T[-1]) = KHÔNG BIẾT đường bay (khác ho1: NaN = logo tắt thật).
 # Video có khung rơi ngoài miền ⇒ `tu_the_khung` ném ValueError ⇒ cổng nội dung không đạt + render rơi v2 (agy R1b 07/12 Q1).
-BANG_DUOI_KHONG_RO = frozenset({"icon_xanh_la"})
+BANG_DUOI_KHONG_RO = frozenset({"icon_xanh_la", "icon_lynix"})
+# Màn kết KHÔNG logo ở cuối mọi video của quỹ đạo (giây): các khung đó KHÔNG gỡ (gỡ trên nền sạch = để lại vết) ⇒ tư thế NaN,
+# và không tính vào miền đo khi kiểm BANG_DUOI_KHONG_RO. Lynix: 150 khung cuối (5 s, 30 fps) ở cả 61/100/81 (đo 07/12).
+DUOI_KET_GIAY: dict[str, float] = {"icon_lynix": 5.0}
 
 # CO GIÃN đường bay quanh tâm quỹ đạo (ca B3 = elip_5s ×1,15); bảng đo thô (ho1) không co giãn.
 CO_GIAN = (0.87, 1.0, 1.15)
@@ -60,6 +63,35 @@ def icon_xanh_la() -> np.ndarray:
     out = np.c_[np.interp(k, t, p[:, 0]), np.interp(k, t, p[:, 1]), np.zeros(len(k))]
     out[k > t[-1]] = np.nan
     return out
+
+
+def _tam_giac(p0: float, v: float, lo: float, hi: float, t: np.ndarray) -> np.ndarray:
+    """Toạ độ dội tường: đi từ p0 chiều ÂM trước với tốc độ v, phản xạ giữa lo và hi (sóng tam giác chu kỳ 2(hi−lo)/v)."""
+    L = hi - lo
+    u = np.mod((p0 - lo) - v * t, 2 * L)
+    return lo + np.where(u <= L, u, 2 * L - u)
+
+
+def icon_lynix_tai(t) -> np.ndarray:
+    """Tư thế (len(t), 3) của icon Lynix tại chỉ số bảng t (lẻ được) theo công thức dội tường, KHÔNG cắt k_max: chỉ dùng để đo
+    ranh màn kết (đoạn sau ranh logo đã tắt, cần biết "nếu còn thì ở đâu"), không dùng để gỡ."""
+    d = _doc_json("icon_lynix_pose.json")
+    k = np.asarray(t, dtype=float)
+    return np.c_[_tam_giac(d["x0"], d["vx"], d["x_min"], d["x_max"], k), _tam_giac(d["y0"], d["vy"], d["y_min"], d["y_max"], k), np.zeros(len(k))]
+
+
+def icon_lynix() -> np.ndarray:
+    """icon Lynix đỏ (61/100/81): bay dội tường kiểu DVD theo SỐ KHUNG từ 0 (bảng thô: không tuần hoàn, không co giãn).
+    Chỉ tin tới khung `k_max` đã đo; sau đó NaN (không ngoại suy). Không xoay (góc 0)."""
+    d = _doc_json("icon_lynix_pose.json")
+    k = np.arange(int(d["nb"]), dtype=float)
+    out = icon_lynix_tai(k)
+    out[k > d["k_max"]] = np.nan
+    return out
+
+
+# Quỹ đạo có màn kết: hàm tư thế ngoại suy (chỉ số bảng ⇒ (n,3)) để kiểm ranh màn kết THẬT trên video (agy R1b Q1).
+NGOAI_SUY: dict[str, Callable] = {"icon_lynix": icon_lynix_tai}
 
 
 def elip_5s() -> np.ndarray:
@@ -139,6 +171,7 @@ class QuyDao:
 DANH_SACH: tuple[QuyDao, ...] = (
     QuyDao("ho1", ho1, ("ho1",), 25.0),
     QuyDao("icon_xanh_la", icon_xanh_la, ("icon_xanh_la",), 30.0),
+    QuyDao("icon_lynix", icon_lynix, ("icon_lynix",), 30.0),
     QuyDao("elip_5s", elip_5s, ("icon_A3", "icon_A67", "icon_A67_B3", "ho2"), 30.0, (("deuu", elip_5s_deu_tham_so),)),
     QuyDao("elip_a4", elip_a4, ("icon_A4",), 30.0),
     QuyDao("lissajous_a1", lissajous_a1, ("cam_A1",), 30.0),

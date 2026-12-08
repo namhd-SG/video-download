@@ -20,7 +20,7 @@ TEN_CO = "THAY_LOGO_QUY_DAO"
 Z_NGUONG, MAX_NGUONG = 16.0, 0.10
 # allowlist v2 (USER-CHỐT 04/12 11:2x: đợt đầu = logo đã đạt test + A4): icon_A4/elip_a4 vào để `bong` đếm `khop` cho ROI-2.
 # Khi có chế độ thay thật, A4 PHẢI thay đủ cả logo góc + nhãn đáy (đa logo) mới được bật. ho2 đục chờ nhánh Telea riêng.
-ALLOWLIST = frozenset({"ho1", "icon_A3", "icon_A67", "icon_A4", "icon_xanh_la"})
+ALLOWLIST = frozenset({"ho1", "icon_A3", "icon_A67", "icon_A4", "icon_xanh_la", "icon_lynix"})
 QUY_DAO_LOAI: frozenset[str] = frozenset()
 DUNG_SAI_TI_LE, CANH_NGAN_TOI_THIEU = 0.02, 360
 FPS_TOI_THIEU, FPS_TOI_DA = 15.0, 61.0
@@ -37,6 +37,9 @@ CAU_HINH: dict[str, dict] = {
     # icon vuông xanh lá (74/90/91): ô 115 px không xoay ⇒ canh_moi = canh_phu(115) = 150 (vùng đục 0,811·150 ≈ 122 phủ hết), mặt nạ căn vuông, không dịch quá 5 px.
     "icon_xanh_la": dict(loai="mo", canh_moi=150, duc=0.3, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",),
                          can=dict(mat_na="vuong", R=4, canh_mep=100, dg=0.0, diem_min=0.3, dich_max=5.0)),
+    # icon Lynix đỏ (61/100/81): ô ~72 px không xoay ⇒ canh_moi = canh_phu(72) = 97; 5 s cuối là màn kết không icon (thu_vien.DUOI_KET_GIAY).
+    "icon_lynix": dict(loai="mo", canh_moi=97, duc=0.3, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",),
+                       can=dict(mat_na="vuong", R=4, canh_mep=100, dg=0.0, diem_min=0.3, dich_max=5.0)),
     # B3: logo cũ HIỆN DẦN ở ~10 khung đầu (k ước từng khung trên video dev B3, v7 `cong_B3_thu_vien.json:k_hien_dan`, fps 30; khung 0–1 chưa hiện ⇒ k=0 ⇒ không thay).
     # Chỉ 1 video dev ⇒ nợ: soi mắt ở R3 xem các ca B3 khác có cùng nhịp hiện dần không.
     "icon_A67_B3": dict(loai="mo", canh_moi=82, duc=0.3, goc_bu=45.0, sm=1.0, cho_phep_bat=True, can_du_logo=("logo",), can=_CAN_ICON,
@@ -46,6 +49,9 @@ TRANG_THAI = ("khop", "khong_khop", "ngoai_pham_vi_kho", "ngoai_pham_vi_fps", "n
 # Cổng kiểm NỘI DUNG (plan 261204-1606): luôn ĐO + ghi `qd_noi_dung` khi `khop` và mục có bản đồ; chỉ ĐỔI trạng thái ⇒ `lech_noi_dung`
 # khi cờ này = 1 (ĐK ĐP-c7: đi bong ghi số trước, bật chặn là bước riêng ĐP gật). Lỗi trong cổng ⇒ coi như KHÔNG ĐẠT (không mở cửa khi hỏng).
 TEN_CO_CHAN = "THAY_LOGO_CHAN_NOI_DUNG"
+# Mục CHẶN LUÔN khi cổng không đạt, bất kể cờ: mục mới chưa qua bong, cổng lỗi = hỏng hình thấy được (lộ logo cũ ở màn kết / đè lên
+# màn kết sạch — agy R1b Q1/Q2). Không đạt ⇒ `lech_noi_dung` ⇒ rơi v2 (an toàn).
+MUC_CHAN_LUON: frozenset[str] = frozenset({"icon_lynix"})
 
 
 def che_do() -> str:
@@ -62,7 +68,7 @@ def chan_noi_dung() -> bool:
 
 
 def kiem_noi_dung_khop(video: str, best: dict, cot: dict) -> None:
-    """Đo nội dung logo tại tư thế quỹ đạo ⇒ `cot['qd_noi_dung']` (JSON số đo + `dat`); cờ chặn bật và không đạt ⇒ `lech_noi_dung`. Không ném."""
+    """Đo nội dung logo tại tư thế quỹ đạo ⇒ `cot['qd_noi_dung']` (JSON số đo + `dat`); (cờ chặn bật HOẶC mục ∈ MUC_CHAN_LUON) và không đạt ⇒ `lech_noi_dung` (bong: thống kê nhận lynix phải gom cả trạng thái này). Không ném."""
     if best.get("muc") not in CAU_HINH:
         return
     try:
@@ -73,7 +79,7 @@ def kiem_noi_dung_khop(video: str, best: dict, cot: dict) -> None:
         log.warning("thay logo quỹ đạo: cổng nội dung lỗi %s: %s", type(e).__name__, e)
         so = {"dat": False, "loi": f"{type(e).__name__}: {e}"[:300]}
     cot["qd_noi_dung"] = json.dumps(so, ensure_ascii=False)
-    if chan_noi_dung() and not so["dat"]:
+    if (chan_noi_dung() or best.get("muc") in MUC_CHAN_LUON) and not so["dat"]:
         cot["qd_trang_thai"] = "lech_noi_dung"
 
 

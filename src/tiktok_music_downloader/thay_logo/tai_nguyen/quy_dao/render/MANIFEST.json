@@ -50,6 +50,17 @@
     3
    ]
   },
+  "bd_icon_lynix.npz": {
+   "nguon": "lynix-do-261207/do/logo_lynix.npz",
+   "nguon_sha256": "7e6ec6ccc7d10bfc5031137f42980f2fa1fa0da4f3df7b295cf1dda800bb3de2",
+   "noi_dung_sha": "53731dcff56c99e33c81cfd59349e58a89ec59c7461f9e7b6fd99573dc7eeb8d",
+   "sha256": "07a7c370af239605619b4099902251fc03cfe4dddce17aeefd3c44010b33f0c4",
+   "shape": [
+    128,
+    128,
+    3
+   ]
+  },
   "bd_icon_xanh_la.npz": {
    "nguon": "icon-xanh-la-261207/do/logo_xl_tat.npz",
    "nguon_sha256": "def8e5b954339b2c659149f7d5b123b4e2b41944d2726a0e2844e286bbc06e75",

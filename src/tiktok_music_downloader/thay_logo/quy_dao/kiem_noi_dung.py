@@ -20,6 +20,9 @@ from .go_va_de.can_tu_the import xam
 from .go_va_de.khung import he_so
 
 SO_KHUNG_DO, KHUNG_TOI_THIEU = 12, 5
+# Số khung đo theo mục (mặc định SO_KHUNG_DO). Lynix (a≈0,2, Cb yếu 6,5× xanh lá): 12 khung ⇒ 81 đạt chỉ 54% khi đổi bộ khung
+# (agy R1b Q2); 96 khung ⇒ 81 đạt 92,8% bootstrap (đo 07/12 lane plans-b5).
+SO_KHUNG_MUC: dict[str, int] = {"icon_lynix": 96}
 DOAN_DO = (0.15, 0.85)           # phần độ dài video lấy khung đo (tránh intro/outro)
 DEM_VANH = 12                    # đệm ô toạ độ logo (px logo) để có vành ngoài
 CO_LOI, VANH_TRONG, VANH_NGOAI = 6, 3, 10
@@ -30,12 +33,24 @@ TI_MAU = 0.15                    # mẫu "có màu" khi độ lệch chuẩn T(C
 # k_hat (hệ số khớp biên độ) của logo thật 74/90/91 = 1,01–1,16, logo đổi màu/xám ≤ 0,35, âm v25 = 0,14 ⇒ ngưỡng 0,6.
 # R2b: k_hat gộp 3 kênh vẫn lọt logo vàng/lục lam (0,61/0,82) ⇒ đòi thêm k TỪNG KÊNH (Y, Cr, Cb, không trừ TB) ≥ ngưỡng:
 # đổi màu làm lệch dấu ở ít nhất một kênh màu.
-K_HAT_MIN: dict[str, float] = {"icon_xanh_la": 0.6}
+K_HAT_MIN: dict[str, float] = {"icon_xanh_la": 0.6, "icon_lynix": 0.4}
+# Cận dưới k TỪNG KÊNH (Y, Cr, Cb) (mặc định = K_HAT_MIN của mục cho cả 3). Lynix (đỏ, a≈0,2, nền bận) — agy R1b Q2:
+# - Cr là kênh mạnh của logo đỏ: dương thật k_Cr ≥ 0,62 (39 nền goc/v* ghép logo thật) ⇒ đòi ≥ 0,5; logo đỏ NHẠT/TỐI đậm 1,5–2× có k_Cr 0,25–0,49.
+# - Cb yếu (81 gộp 0,19, nhiễu theo bộ khung) ⇒ chỉ đòi KHÔNG ĐỔI DẤU (≥ 0): logo lệch sắc −15° có k_Cb ≤ −0,10.
+K_KENH_MIN: dict[str, tuple[float, float, float]] = {"icon_lynix": (0.1, 0.5, 0.0)}
+# Tỉ lệ k_Cr / k_Y tối thiểu (logo đỏ nhạt/tối hơn nhưng đậm hơn: Y lên, Cr tụt ⇒ tỉ lệ 0,21–0,49; thật 61/100/81 ≥ 0,85).
+TI_CR_Y_MIN: dict[str, float] = {"icon_lynix": 0.6}
 # R3b: k tỉ lệ với độ đục ⇒ logo lạ ĐẬM hơn (a 0,46–1,0, kể cả sai màu) đẩy mọi k vượt cận dưới ⇒ thêm CẬN TRÊN, số phải hữu hạn.
 # Dương thật: 74/90/91 k_hat 1,06–1,16, k_kenh ≤ 1,51; 38 nền goc/v* đè logo thật k_hat ≤ 1,14, k_kenh ≤ 1,81. Lọt R3b: k_hat ≥ 1,46 hoặc kênh ≥ 2,05.
-K_HAT_MAX: dict[str, float] = {"icon_xanh_la": 1.6}
-K_KENH_MAX: dict[str, float] = {"icon_xanh_la": 2.0}
-R_LOI_MIN, R_MAU_MIN = 0.25, 0.10  # agy phán 04/12 18:07 (bảng hiệu chỉnh 261204-1806), vẫn TẠM: đi bong tới khi đủ ca A67 thật
+K_HAT_MAX: dict[str, float] = {"icon_xanh_la": 1.6, "icon_lynix": 1.4}  # lynix: dương 96 khung ≤ 1,26; cùng màu đậm 1,5× = 1,46
+K_KENH_MAX: dict[str, float] = {"icon_xanh_la": 2.0, "icon_lynix": 2.0}
+R_LOI_MIN, R_MAU_MIN = 0.25, 0.10
+# RANH MÀN KẾT (agy R1b Q1): mục có màn kết cố định DUOI_KET_GIAY giả định ranh ở n − m. Video cắt đuôi (thiếu màn kết) ⇒ logo cũ lộ ở
+# m khung cuối; màn kết dài hơn ⇒ gỡ + dán logo mới lên nền sạch. Đo k_hat gộp RANH_SO khung (bước 2) ngay TRƯỚC và ngay SAU ranh:
+# thật 61/100/81 trước 0,85–1,41 / sau ≤ 0,10; thiếu màn kết: sau ≈ 0,98; màn kết dài: trước ≈ 0,01.
+CAN_RANH_KET = frozenset({"icon_lynix"})
+RANH_SO, RANH_BUOC = 12, 2
+RANH_THAN_MIN, RANH_KET_MAX = 0.4, 0.3  # agy phán 04/12 18:07 (bảng hiệu chỉnh 261204-1806), vẫn TẠM: đi bong tới khi đủ ca A67 thật
 
 
 def _o_logo(bd):
@@ -68,13 +83,13 @@ def _pearson(x, y):
     return float(x @ y) / d if d > 1e-9 else 0.0
 
 
-def chon_khung(poses, ks, n):
-    """≤ SO_KHUNG_DO chỉ số khung cách đều trong DOAN_DO có tư thế hữu hạn và k > 0."""
+def chon_khung(poses, ks, n, so_khung: int = SO_KHUNG_DO):
+    """≤ so_khung chỉ số khung cách đều trong DOAN_DO có tư thế hữu hạn và k > 0."""
     a, b = int(DOAN_DO[0] * n), int(DOAN_DO[1] * n)
     ung = [i for i in range(a, max(a, b)) if np.all(np.isfinite(poses[i])) and ks[i] > 0]
-    if len(ung) <= SO_KHUNG_DO:
+    if len(ung) <= so_khung:
         return ung
-    return [ung[int(j)] for j in np.linspace(0, len(ung) - 1, SO_KHUNG_DO).round()]
+    return [ung[int(j)] for j in np.linspace(0, len(ung) - 1, so_khung).round()]
 
 
 def do_tren_khung(frames, ctx, poses_can, ks):
@@ -110,20 +125,38 @@ def do_tren_khung(frames, ctx, poses_can, ks):
     return out
 
 
+def dat_ranh_ket(rk: dict | None) -> bool:
+    """Ranh màn kết đúng chỗ: đủ khung hai phía, số hữu hạn, logo CÒN ngay trước ranh (k_than ≥ RANH_THAN_MIN) và ĐÃ TẮT ngay sau (k_ket ≤ RANH_KET_MAX)."""
+    if not rk or rk.get("n_than", 0) < KHUNG_TOI_THIEU or rk.get("n_ket", 0) < KHUNG_TOI_THIEU:
+        return False
+    kt, kk = rk.get("k_than"), rk.get("k_ket")
+    if kt is None or kk is None or not (math.isfinite(kt) and math.isfinite(kk)):
+        return False
+    return kt >= RANH_THAN_MIN and kk <= RANH_KET_MAX
+
+
 def dat_noi_dung(so: dict) -> bool:
-    """Luật cổng (ngưỡng TẠM): đủ khung, r_loi ≥ R_LOI_MIN, k_hat ≥ K_HAT_MIN[mục] (nếu có), mẫu có màu ⇒ r_mau ≥ R_MAU_MIN."""
+    """Luật cổng (ngưỡng TẠM): đủ khung, r_loi ≥ R_LOI_MIN (NaN ⇒ không đạt), mẫu có màu ⇒ r_mau ≥ R_MAU_MIN; mục có K_HAT_MIN thêm:
+    đủ 3 k_kenh, mọi số hữu hạn, K_HAT_MIN ≤ k_hat ≤ K_HAT_MAX, K_KENH_MIN[kênh] (mặc định K_HAT_MIN) ≤ k_kenh ≤ K_KENH_MAX,
+    k_Cr ≥ TI_CR_Y_MIN·k_Y (nếu mục có); mục có màn kết (CAN_RANH_KET) thêm `dat_ranh_ket`."""
     if so.get("n_khung", 0) < KHUNG_TOI_THIEU or so.get("r_loi") is None:
         return False
-    if so["r_loi"] < R_LOI_MIN:
+    if not so["r_loi"] >= R_LOI_MIN:
         return False
-    k_min = K_HAT_MIN.get(so.get("muc_do"))
+    muc = so.get("muc_do")
+    k_min = K_HAT_MIN.get(muc)
     if k_min is not None:
         k_hat, kk = so.get("k_hat"), list(so.get("k_kenh") or [])
-        if len(kk) != 3 or any(v is None or not math.isfinite(v) or v < k_min for v in [k_hat, *kk]):  # thiếu/NaN/inf ⇒ không mở cửa
+        if len(kk) != 3 or any(v is None or not math.isfinite(v) for v in [k_hat, *kk]):  # thiếu/NaN/inf ⇒ không mở cửa
             return False
-        muc = so.get("muc_do")
+        if k_hat < k_min or any(v < lo for v, lo in zip(kk, K_KENH_MIN.get(muc, (k_min,) * 3))):
+            return False
         if k_hat > K_HAT_MAX.get(muc, math.inf) or max(kk) > K_KENH_MAX.get(muc, math.inf):
             return False
+        if muc in TI_CR_Y_MIN and kk[1] < TI_CR_Y_MIN[muc] * kk[0]:
+            return False
+    if muc in CAN_RANH_KET and not dat_ranh_ket(so.get("ranh_ket")):
+        return False
     return not so.get("co_mau") or (so.get("r_mau") is not None and so["r_mau"] >= R_MAU_MIN)
 
 
@@ -131,7 +164,7 @@ def do_noi_dung(video: str, best: dict, muc: str | None = None) -> dict:
     """Đọc ≤12 khung của `video` tại tư thế quỹ đạo `best` (kết quả nhận) và đo nội dung theo bản đồ của `muc` (mặc định best['muc']).
     Ném ValueError nếu mục không có bản đồ / video hỏng."""
     from .render_quy_dao import BoiCanh, k_khung  # muộn: tránh vòng import với __init__
-    from .tu_the_khung import tu_the_khung
+    from .tu_the_khung import so_khung_ket, tu_the_khung, tu_the_ngoai_suy
 
     muc = muc or best.get("muc")
     ctx = BoiCanh(muc)
@@ -144,18 +177,41 @@ def do_noi_dung(video: str, best: dict, muc: str | None = None) -> dict:
             raise ValueError(f"video {n} khung")
         poses = tu_the_khung(best, n, fps)
         ks = [k_khung(muc, i, fps) for i in range(n)]
-        frames, pc, kk = [], [], []
-        for i in chon_khung(poses, ks, n):
-            cap.set(cv2.CAP_PROP_POS_FRAMES, i)
-            ok, f = cap.read()
-            if not ok:
-                continue
-            cx, cy, g = (float(v) for v in poses[i])
-            frames.append(f)
-            pc.append(ctx.can(f, cx, cy, g))
-            kk.append(ks[i])
+        frames, pc, kk = _doc_khung(cap, ctx, chon_khung(poses, ks, n, SO_KHUNG_MUC.get(muc, SO_KHUNG_DO)), poses, ks)
+        so = do_tren_khung(frames, ctx, pc, kk)
+        if muc in CAN_RANH_KET:
+            so["ranh_ket"] = _do_ranh_ket(cap, ctx, best, n, fps, so_khung_ket(best, fps), tu_the_ngoai_suy)
     finally:
         cap.release()
-    so = do_tren_khung(frames, ctx, pc, kk)
     so["muc_do"] = muc
     return so
+
+
+def _doc_khung(cap, ctx, chi_so, poses, ks):
+    """Đọc các khung `chi_so` (bỏ khung đọc hỏng), căn tư thế cục bộ ⇒ (frames, tư thế đã căn, k)."""
+    frames, pc, kk = [], [], []
+    for i in chi_so:
+        cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
+        ok, f = cap.read()
+        if not ok:
+            continue
+        cx, cy, g = (float(v) for v in poses[i])
+        frames.append(f)
+        pc.append(ctx.can(f, cx, cy, g))
+        kk.append(ks[i])
+    return frames, pc, kk
+
+
+def _do_ranh_ket(cap, ctx, best, n, fps, m, ngoai_suy) -> dict:
+    """k_hat gộp RANH_SO khung ngay trước ranh e = n − m (thân) và ngay sau (màn kết), tư thế theo công thức đường bay ngoại suy."""
+    e = n - m
+    than = [i for i in range(e - RANH_BUOC, e - RANH_BUOC * (RANH_SO + 1), -RANH_BUOC) if i >= 0]
+    ket = [i for i in range(e, min(n, e + RANH_BUOC * RANH_SO), RANH_BUOC)]
+    out = {"e": e, "m": m}
+    for ten, cs in (("than", than), ("ket", ket)):
+        so = {}
+        if cs:
+            fr, pc, kk = _doc_khung(cap, ctx, cs, dict(zip(cs, ngoai_suy(best, cs, fps))), {i: 1.0 for i in cs})
+            so = do_tren_khung(fr, ctx, pc, kk)
+        out[f"n_{ten}"], out[f"k_{ten}"] = so.get("n_khung", 0), so.get("k_hat")
+    return out

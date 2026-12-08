@@ -188,8 +188,8 @@ def test_go_tong_hop_sai_so_nho(muc):
     y0, y1, x0, x1 = roi
     err = np.abs(r.astype(int) - I.astype(int))[y0:y1, x0:x1]
     errj = np.abs(J.astype(int) - I.astype(int))[y0:y1, x0:x1]
-    # icon_xanh_la mờ hơn (a ≤ 0,29) nên logo tổng hợp lộ ít hơn; mẫu cũ giữ ngưỡng 30 như trước
-    lo_ro = 20 if muc == "icon_xanh_la" else 30
+    # icon_xanh_la / icon_lynix mờ hơn (a ≤ 0,29 / ≤ 0,27) nên logo tổng hợp lộ ít hơn; mẫu cũ giữ ngưỡng 30 như trước
+    lo_ro = 20 if muc in ("icon_xanh_la", "icon_lynix") else 30
     assert errj.max() > lo_ro and err.mean() < 0.8 and np.percentile(err, 99) <= 6, (err.mean(), np.percentile(err, 99))
 
 

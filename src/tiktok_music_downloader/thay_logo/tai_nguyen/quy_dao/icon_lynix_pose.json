@@ -1,0 +1,15 @@
+{
+ "ghi_chu": "Duong bay icon Lynix do (o ~72px bo goc, khong xoay): doi tuong kieu DVD, x,y chay tam giac trong [x_min,x_max]x[y_min,y_max] voi van toc (vx,vy) px/khung tu (x0,y0) di chieu am truoc; CHUNG pha 0 o 61/100/81 (fps 30). Khop 2026-12-07 (lynix-do-261207/do/khop_doi_tuong.py): loi p50 0,8 / p90 1,2 px. Chi do toi khung 680 (k_max); sau do NaN = khong biet. 150 khung cuoi moi video (5 s) la man ket KHONG icon.",
+ "fps_goc": 30.0,
+ "x0": 682.0048828125,
+ "y0": 822.212890625,
+ "vx": 5.770239257812505,
+ "vy": 8.5,
+ "x_min": 32.5927734375,
+ "x_max": 681.5517578125,
+ "y_min": 37.021484375,
+ "y_max": 1244.9794921875,
+ "k_max": 680,
+ "nb": 900,
+ "duoi_ket_giay": 5.0
+}
