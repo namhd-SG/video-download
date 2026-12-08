@@ -14,6 +14,10 @@ import cv2
 import numpy as np
 
 LOGO_A2 = Path(__file__).resolve().parent / "tai_nguyen" / "logo_A2_tam_nen.png"
+# Ô gần vuông (logo cũ là icon app, vd job 21 v153 icon 101×99): logo A2 ngang ~4,4:1 co vừa ô chỉ còn vạch mỏng ⇒ dùng logo vuông
+# (cùng tệp nhánh quỹ đạo nhóm icon dùng). w/h ≤ TI_LE_VUONG_MAX tính trên box gốc, chưa nới tấm nền.
+LOGO_VUONG = Path(__file__).resolve().parent / "tai_nguyen" / "quy_dao" / "render" / "LOGO_vuong.png"
+TI_LE_VUONG_MAX = 1.6
 PAD_TO = 3  # px tô lấp quanh box (mặc định skill)
 PAD_TAM_NEN = 4  # tấm nền A2 nới quanh box — cổng phụ đề có thể hạ xuống 2 (trường `plate_pad` của khung)
 CUA_SO_THOI_GIAN, DUNG_SAI_TINH = 45, 4.0
@@ -46,6 +50,11 @@ def dan_logo_contain(frame: np.ndarray, logo: tuple[np.ndarray, np.ndarray], x: 
         return
     sb, sa = b[y0 - ly:y1 - ly, x0 - lx:x1 - lx], al[y0 - ly:y1 - ly, x0 - lx:x1 - lx]
     frame[y0:y1, x0:x1] = (sb * sa + frame[y0:y1, x0:x1].astype(np.float32) * (1 - sa)).astype(np.uint8)
+
+
+def la_o_vuong(w: int, h: int) -> bool:
+    """Box gần vuông ⇒ dán logo vuông thay vì logo A2 ngang."""
+    return h > 0 and w / h <= TI_LE_VUONG_MAX
 
 
 class _CuaSoKhung:
@@ -140,7 +149,9 @@ def render_video(video: str, khung_render: dict[int, list[dict]], dau_ra: str, f
     """Ghi `dau_ra` (H.264 + tiếng gốc copy). Khung không có trong `khung_render` giữ nguyên từng điểm ảnh trước mã hoá.
     `khung_chan` = khung còn watermark thật nhưng KHÔNG thay (bị cổng nội dung chặn): chỉ để loại khỏi nguồn tô lấp của khung khác
     (nguồn nền không được mang watermark theo track). Trả số đếm cho nhật ký. ffmpeg lỗi ⇒ RuntimeError."""
-    logo = logo or doc_logo()
+    # truyền `logo` ⇒ dùng cho mọi box (giữ hành vi cũ); không truyền ⇒ chọn theo hình box: A2 ngang hoặc logo vuông
+    logo_ngang = logo or doc_logo()
+    logo_vuong = logo or doc_logo(LOGO_VUONG)
     cap = cv2.VideoCapture(video)
     if not cap.isOpened():
         raise ValueError(f"không mở được video: {video}")
@@ -165,7 +176,7 @@ def render_video(video: str, khung_render: dict[int, list[dict]], dau_ra: str, f
                 if vung[2] > vung[0] and vung[3] > vung[1]:
                     nguon_that.append(_to_lap_thoi_gian(f, win, i, che, vung))
                 p = e.get("plate_pad", PAD_TAM_NEN)
-                dan_logo_contain(f, logo, x - p, y - p, w + 2 * p, h + 2 * p)
+                dan_logo_contain(f, logo_vuong if la_o_vuong(w, h) else logo_ngang, x - p, y - p, w + 2 * p, h + 2 * p)
             try:
                 proc.stdin.write(f.tobytes())
             except BrokenPipeError:  # ffmpeg chết sớm (đường ra hỏng, đĩa đầy…) ⇒ dừng, lỗi thật lấy từ rc + stderr bên dưới

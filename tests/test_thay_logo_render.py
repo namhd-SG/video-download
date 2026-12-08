@@ -81,3 +81,25 @@ def test_ffmpeg_loi_thi_bao_loi_khong_im_lang(ca_render, tmp_path):
     *_, goc = ca_render
     with pytest.raises(RuntimeError):
         render.render_video(str(goc), {}, str(tmp_path / "khong-co-thu-muc" / "x.mp4"), FFMPEG)
+
+
+def test_o_vuong_chon_logo_vuong_o_ngang_giu_a2():
+    """Job 21 v153: icon app 101×99 ⇒ logo vuông; chữ Linguza 172×47 ⇒ logo A2 ngang như cũ."""
+    assert render.la_o_vuong(101, 99)
+    assert not render.la_o_vuong(172, 47)
+    assert not render.la_o_vuong(10, 0)
+
+
+def test_logo_vuong_doc_duoc_va_vuong():
+    bgr, a = render.doc_logo(render.LOGO_VUONG)
+    assert 0.8 <= bgr.shape[1] / bgr.shape[0] <= 1.25 and a.shape[:2] == bgr.shape[:2]
+
+
+def test_dan_logo_vuong_vao_o_vuong_phu_kin_hon_a2():
+    """Cùng ô 100×100: logo vuông phủ ≥ 60% diện tích, A2 ngang chỉ là vạch mỏng (< 30%) — lý do đổi."""
+    def phu(logo):
+        f = np.zeros((120, 120, 3), np.uint8)
+        render.dan_logo_contain(f, logo, 10, 10, 100, 100)
+        return (f.sum(axis=2) > 0).mean() * 120 * 120 / (100 * 100)
+    assert phu(render.doc_logo(render.LOGO_VUONG)) >= 0.6
+    assert phu(render.doc_logo()) < 0.3
