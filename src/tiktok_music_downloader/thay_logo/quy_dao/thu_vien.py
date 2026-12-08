@@ -25,6 +25,7 @@ KHUNG_GOC = (720, 1280)  # (rộng, cao) hệ toạ độ mọi bảng quỹ đ�
 MUC_DO_TOOL: dict[str, tuple[str, float]] = {
     "icon_mat_54": ("icon_mat_54_pose.json", 30.0),        # icon mặt người tròn ~96 px (video 54, 08/12)
     "icon_khien_107": ("icon_khien_107_pose.json", 30.0),  # ô vuông mờ + khiên xanh ~44 px (video 107, 08/12)
+    "icon_75": ("icon_75_pose.json", 30.0),                # ảnh vuông KÍN ~57 px vừa xoay (−2,4°/khung) vừa bay, chu kỳ 150 khung (video 75, 08/12); PHỦ KÍN
 }
 BANG_THO = frozenset({"ho1", "icon_xanh_la", "icon_lynix", "icon_p_tim", *MUC_DO_TOOL})
 # Bảng thô mà NGOÀI miền đo (NaN đuôi / quá T[-1]) = KHÔNG BIẾT đường bay (khác ho1: NaN = logo tắt thật).
@@ -65,7 +66,9 @@ def _gap_khuc(ten: str) -> np.ndarray:
     d = _doc_json(ten)
     t, p = np.array(d["T"], float), np.array(d["diem"], float)
     k = np.arange(int(d["nb"]), dtype=float)
-    out = np.c_[np.interp(k, t, p[:, 0]), np.interp(k, t, p[:, 1]), np.zeros(len(k))]
+    # logo xoay (icon_75): json có "goc_do" (góc logo cũ từng mốc T, độ, chiều cv2) ⇒ nhận dùng xoay mẫu; không có ⇒ góc 0 như cũ
+    g = np.interp(k, t, d["goc_do"]) if "goc_do" in d else np.zeros(len(k))
+    out = np.c_[np.interp(k, t, p[:, 0]), np.interp(k, t, p[:, 1]), g]
     out[k > t[-1]] = np.nan
     return out
 

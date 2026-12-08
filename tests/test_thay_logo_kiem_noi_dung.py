@@ -139,5 +139,7 @@ def test_quyet_dinh_bat_lech_noi_dung_roi_v2():
 
 
 def test_moi_muc_duc_03():
-    """USER-CHỐT: logo mới đục 0,3 cho MỌI logo (ho1 từng sai 0,7)."""
-    assert {m: c["duc"] for m, c in quy_dao.CAU_HINH.items()} == {m: 0.3 for m in quy_dao.CAU_HINH}
+    """USER-CHỐT 01/12: logo mới đục 0,3 cho MỌI logo (ho1 từng sai 0,7). Ngoại lệ USER-CHỐT 08/12: mục PHỦ KÍN (logo cũ kín không gỡ được) đục 1,0."""
+    kin = {m for m, c in quy_dao.CAU_HINH.items() if c.get("phu_kin")}
+    assert kin == {"icon_75"}
+    assert {m: c["duc"] for m, c in quy_dao.CAU_HINH.items()} == {m: 1.0 if m in kin else 0.3 for m in quy_dao.CAU_HINH}

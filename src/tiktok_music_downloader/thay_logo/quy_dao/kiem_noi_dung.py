@@ -140,10 +140,55 @@ def dat_ranh_ket(rk: dict | None) -> bool:
     return kt >= RANH_THAN_MIN and kk <= RANH_KET_MAX
 
 
+# Cổng PHỦ KÍN (mục `phu_kin` trong CAU_HINH, ảnh kín xoay): không có bản đồ a/aC ⇒ đo NCC (xám) của MẪU ĐÃ XOAY theo góc bảng với khung thật,
+# tìm ±NCC_DICH px quanh tư thế bảng; đạt khi NCC trung bình ≥ NCC_TB_MIN và ≥ NCC_TI_LE khung có NCC ≥ NCC_KHUNG_MIN. Ngưỡng TẠM (đo 08/12 video 75: xem plan).
+NCC_DICH, NCC_TB_MIN, NCC_KHUNG_MIN, NCC_TI_LE = 4, 0.5, 0.45, 0.75
+
+
+def do_noi_dung_phu_kin(video: str, best: dict, muc: str) -> dict:
+    """Đo NCC mẫu xoay (thu_vien.doc_logo()[muc]['L0'], lõi 72% như bộ nhận) tại tư thế bảng trên ≤ SO_KHUNG_DO khung 15–85% độ dài. Ném ValueError nếu video hỏng."""
+    from . import thu_vien as TV
+    from .tu_the_khung import tu_the_khung
+
+    L = TV.doc_logo()[muc]["L0"].astype(np.float32)
+    h, w = L.shape
+    q = int(min(h, w) * 0.36)
+    cap = cv2.VideoCapture(video)
+    try:
+        if not cap.isOpened():
+            raise ValueError(f"không mở được video: {video}")
+        fps, n = cap.get(cv2.CAP_PROP_FPS) or 30.0, int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+        if n < KHUNG_TOI_THIEU:
+            raise ValueError(f"video {n} khung")
+        poses = tu_the_khung(best, n, fps)
+        ncc = []
+        for i in chon_khung(poses, [1.0] * n, n, SO_KHUNG_DO):
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
+            ok, f = cap.read()
+            if not ok:
+                continue
+            cx, cy, g = (float(v) for v in poses[i])
+            sx, sy, _s = he_so(*f.shape[:2])
+            r = cv2.warpAffine(L, cv2.getRotationMatrix2D((w / 2, h / 2), g, 1), (w, h), borderMode=cv2.BORDER_REFLECT)
+            T = np.ascontiguousarray(r[h // 2 - q:h // 2 + q, w // 2 - q:w // 2 + q])
+            X, Y, m = int(round(cx * sx)), int(round(cy * sy)), q + NCC_DICH
+            gx = cv2.copyMakeBorder(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), m, m, m, m, cv2.BORDER_REPLICATE).astype(np.float32)
+            s = cv2.matchTemplate(gx[Y:Y + 2 * m + 1, X:X + 2 * m + 1], T, cv2.TM_CCOEFF_NORMED)
+            ncc.append(float(np.nan_to_num(s, nan=-1.0).max()))
+    finally:
+        cap.release()
+    a = np.array(ncc, float)
+    return dict(phu_kin=True, n_khung=len(a), muc_do=muc, ncc_tb=round(float(a.mean()), 4) if len(a) else None,
+                ti_le_khung=round(float((a >= NCC_KHUNG_MIN).mean()), 3) if len(a) else None)
+
+
 def dat_noi_dung(so: dict) -> bool:
     """Luật cổng (ngưỡng TẠM): đủ khung, r_loi ≥ R_LOI_MIN (NaN ⇒ không đạt), mẫu có màu ⇒ r_mau ≥ R_MAU_MIN; mục có K_HAT_MIN thêm:
     đủ 3 k_kenh, mọi số hữu hạn, K_HAT_MIN ≤ k_hat ≤ K_HAT_MAX, K_KENH_MIN[kênh] (mặc định K_HAT_MIN) ≤ k_kenh ≤ K_KENH_MAX[kênh],
     k_Cr ≥ TI_CR_Y_MIN·k_Y (nếu mục có); mục có màn kết (CAN_RANH_KET) thêm `dat_ranh_ket`."""
+    if so.get("phu_kin"):  # cổng phủ kín: NCC mẫu xoay (không có r_loi / k_hat)
+        tb, tl = so.get("ncc_tb"), so.get("ti_le_khung")
+        return so.get("n_khung", 0) >= KHUNG_TOI_THIEU and tb is not None and tl is not None and math.isfinite(tb) and tb >= NCC_TB_MIN and tl >= NCC_TI_LE
     if so.get("n_khung", 0) < KHUNG_TOI_THIEU or so.get("r_loi") is None:
         return False
     if not so["r_loi"] >= R_LOI_MIN:
@@ -172,6 +217,9 @@ def do_noi_dung(video: str, best: dict, muc: str | None = None) -> dict:
     from .tu_the_khung import so_khung_ket, tu_the_khung, tu_the_ngoai_suy
 
     muc = muc or best.get("muc")
+    from . import CAU_HINH
+    if CAU_HINH.get(muc, {}).get("phu_kin"):
+        return do_noi_dung_phu_kin(video, best, muc)
     ctx = BoiCanh(muc)
     cap = cv2.VideoCapture(video)
     try:

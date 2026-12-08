@@ -32,13 +32,17 @@ class BoiCanh:
 
     def __init__(self, muc: str):
         self.muc, self.cfg = muc, CAU_HINH[muc]
-        self.bd = nap_ban_do(muc)
+        self.phu_kin = bool(self.cfg.get("phu_kin"))
         self.lm = nap_logo_moi(self.cfg["canh_moi"], self.cfg["duc"])
+        self.giay_can = 0.0
+        if self.phu_kin:  # phủ kín: không bản đồ, không căn, không gỡ
+            self.bd = self.mau = self.mat_na = self.c = None
+            return
+        self.bd = nap_ban_do(muc)
         c = self.cfg["can"]
         self.mau = mau_can(self.bd)
         self.mat_na = mat_na_vuong(self.bd.S) if c["mat_na"] == "vuong" else mat_na_loi(self.bd)
         self.c = c
-        self.giay_can = 0.0
 
     def can(self, f, cx, cy, g):
         """(gx, gy, gg) để GỠ: tư thế căn nếu điểm ≥ ngưỡng và dịch ≤ dich_max (nếu có), ngược lại mô hình."""
@@ -71,6 +75,9 @@ def thay_khung(f: np.ndarray, p, ctx: BoiCanh, k: float = 1.0) -> tuple[np.ndarr
     if not np.all(np.isfinite(p)) or k <= 0:
         return f, []
     cx, cy, g = (float(v) for v in p)
+    if ctx.phu_kin:  # ảnh kín xoay: dán đục ô thẳng (logo mới không xoay: góc 0), bỏ qua góc bảng
+        o, _al, roi_de = ctx.lm.de(f, cx, cy, ctx.cfg["goc_bu"])
+        return o, [roi_de] if roi_de[1] > roi_de[0] else []
     gx, gy, gg = ctx.can(f, cx, cy, g)
     r, _a, roi_go = ctx.bd.go(f, gx, gy, gg, k, ctx.cfg["sm"])
     o, _al, roi_de = ctx.lm.de(r, cx, cy, g + ctx.cfg["goc_bu"])
