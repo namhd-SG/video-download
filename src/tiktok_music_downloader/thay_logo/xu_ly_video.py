@@ -179,6 +179,22 @@ def _thu_render_qd(video: str, dau_ra: str, ffmpeg: str, best: dict, cot_qd: dic
     return dau_ra
 
 
+def _de_them_vet_v2(ra: str, khung: dict, ffmpeg: str, kq: KetQuaVideo | None) -> None:
+    """Quỹ đạo đã tự vẽ (`ra`) nhưng lõi v2 còn vết lẻ ĐÃ render (vd job 21 v159: chữ "app:Rythmix" đứng yên, vết dừng-yên tự thay)
+    mà video không `render` trọn ⇒ trước đây vết đó bị bỏ, chữ còn trong đầu ra. Đè thêm các vết v2 lên chính đầu ra quỹ đạo (mã
+    hoá thêm 1 lượt crf 18). Lỗi ⇒ giữ nguyên đầu ra quỹ đạo, ghi log (không hỏng job)."""
+    tam = str(Path(ra).with_suffix(".qd.mp4"))
+    Path(ra).replace(tam)
+    try:
+        render.render_video(tam, khung, ra, ffmpeg, luong=LUONG_OPENCV,
+                            khung_chan=render.gom_khung_render([v.khung_chan for v in kq.vet]) if kq else None)
+    except Exception as e:  # noqa: BLE001
+        log.warning("thay logo qd: đè thêm vết v2 lỗi %s: %s ⇒ giữ đầu ra quỹ đạo", type(e).__name__, e)
+        Path(tam).replace(ra)
+        return
+    Path(tam).unlink(missing_ok=True)
+
+
 def _anh_thu_bong(video: str, cot_qd: dict, thu_muc: Path) -> dict:
     """Cột `qd_anh_thu_*` cho `bong`+`khop`. Lỗi bất ngờ (kể cả JSON `qd_ket_qua` hỏng) ⇒ ghi lý do, job vẫn xong như v2."""
     try:
@@ -233,6 +249,8 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
             qd_rieng = ra is not None
             if qd_rieng:
                 cot_qd.update(qd_ly_do="khong_can_v2")
+                if khung:
+                    _de_them_vet_v2(ra, khung, ffmpeg, kq)
         if kq and kq.trang_thai == "render" and khung:
             if qd is not None and qd.quyet_dinh == "render_qd":  # lỗi/quá ngân sách ⇒ rơi v2 (file dở đã xoá), ghi lý do
                 ra = _thu_render_qd(video, dau_ra, ffmpeg, best, cot_qd, ngan_sach=_con_lai_qd(nguon.so_khung() / (nguon.fps or 30.0), time.time() - t0))

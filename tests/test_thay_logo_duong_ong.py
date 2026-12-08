@@ -65,8 +65,8 @@ def test_cum_gia_khong_thanh_vet_va_video_cho_nguoi_co_ly_do():
     assert [v.trang_thai for v in kq.vet].count("render") == 1 and len(kq.vet) == 2
     assert kq.trang_thai == "cho_nguoi"
     bo = kq.vet_bi_bo
-    # cụm giả 1 box agy nay bị chặn ngay ở hạt giống nhỏ (không dò) thay vì rơi ở cổng bằng chứng
-    assert len(bo) == 1 and bo[0]["nhan"] == "cụm 2" and "1 box" in bo[0]["ly_do"]
+    # 08/12: hạt giống nhỏ được DÒ lại (vết đứng yên được tự thay) ⇒ cụm giả rơi ở cổng bằng chứng, vẫn không render
+    assert len(bo) == 1 and bo[0]["nhan"] == "cụm 2" and bo[0]["trang_thai"] == "cho_nguoi"
     assert "cụm 2" in kq.ly_do
 
 
@@ -504,21 +504,30 @@ def test_xu_ly_vet_truyen_so_box_tinh_vao_bang_chung(monkeypatch):
     assert len(thay) == 1 and thay[0][4] == duong_ong._so_box_tinh(cum)
 
 
-def test_hat_giong_agy_nho_khong_dung_tim_kiem_day_du(monkeypatch):
-    """Cụm < CUM_LON box từ agy không bao giờ tự render ⇒ vòng một không chạy `xu_ly_vet` (khỏi vết/ảnh rác); cụm có box vẽ tay thì vẫn dò."""
+def test_hat_giong_agy_nho_van_duoc_do(monkeypatch):
+    """08/12 (user "che được là chính"): cụm < CUM_LON box agy vẫn chạy `xu_ly_vet` để vết ĐỨNG YÊN được tự thay (v159 Rythmix)."""
     goi = []
     monkeypatch.setattr(duong_ong, "xu_ly_vet", lambda nguon, cl, *a, **k: goi.append(list(cl)) or duong_ong.KetQuaVet("cho_nguoi", len(cl)))
     monkeypatch.setattr(duong_ong, "gom_vet", lambda boxes, nguon: [list(boxes)])
     agy = [BoxMoi(0, 10, 10, 40, 20, cum=4), BoxMoi(5, 10, 10, 40, 20, cum=4)]
     kq = duong_ong.xu_ly_video(object(), agy)
-    assert goi == [] and kq.trang_thai == "cho_nguoi" and len(kq.vet) == 1
-    v = kq.vet[0]
-    assert v.box_cum == 2 and v.nhan == "cụm 4" and v.track == [] and v.khung_render == []
-    assert v.ly_do == duong_ong.LY_DO_HAT_GIONG_NHO.format(n=2)
-    tay = [BoxMoi(0, 10, 10, 40, 20, nguon="tay"), BoxMoi(5, 10, 10, 40, 20, nguon="agy")]
-    duong_ong.xu_ly_video(object(), tay)
-    assert len(goi) == 1
+    assert len(goi) == 1 and kq.trang_thai == "cho_nguoi"
 
+
+def _vet_render(toa_do):
+    return duong_ong.KetQuaVet("render", 1, track=[{"frame": f, "x": x, "y": y, "w": 40, "h": 20} for f, (x, y) in enumerate(toa_do)],
+                               khung_render=[{"frame": f, "x": x, "y": y, "w": 40, "h": 20} for f, (x, y) in enumerate(toa_do)])
+
+
+def test_hat_giong_nho_vet_dung_yen_tu_render_vet_di_chuyen_cho_nguoi(monkeypatch):
+    """1 box agy: vết đứng yên ≥ DUNG_YEN_KHUNG_MIN khung ⇒ render; vết bám nội dung di chuyển (v24 L2) ⇒ cho_nguoi; vết ngắn ⇒ cho_nguoi."""
+    n = duong_ong.DUNG_YEN_KHUNG_MIN
+    ca = {"yen": [(300, 200)] * n, "chay": [(300 + 3 * f, 200) for f in range(n)], "ngan": [(300, 200)] * (n - 1)}
+    for ten, toa_do in ca.items():
+        monkeypatch.setattr(duong_ong, "gom_vet", lambda boxes, nguon: [list(boxes)])
+        monkeypatch.setattr(duong_ong, "xu_ly_vet", lambda nguon, cl, *a, _t=toa_do, **k: _vet_render(_t))
+        kq = duong_ong.xu_ly_video(object(), [BoxMoi(0, 300, 200, 40, 20, cum=1)])
+        assert kq.vet[0].trang_thai == ("render" if ten == "yen" else "cho_nguoi"), ten
 
 
 def test_vong_hai_box_sot_trung_vet_vong_mot_khac_van_gop_va_render(monkeypatch):

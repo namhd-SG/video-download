@@ -329,3 +329,34 @@ def test_hoi_quy_v7_ca_dev(muc, video):
         i += 1
     assert len(ls) >= 5, "không đủ khung nền phẳng để đo"
     assert np.percentile(ls, 95) <= NGUONG[muc][0] and (not vv or np.percentile(vv, 5) >= NGUONG[muc][1]), (np.percentile(ls, 95), np.percentile(vv, 5))
+
+
+def _v2_mot_vet_render_mot_vet_cho():
+    """Lõi v2 ra 1 vết lẻ render (chữ đứng yên, như job 21 v159 "app:Rythmix") + 1 vết chờ người ⇒ video v2 không `render` trọn."""
+    from tiktok_music_downloader.thay_logo.duong_ong import KetQuaVet, KetQuaVideo
+    kr = [{"frame": i, "x": 2, "y": 2, "w": 12, "h": 8, "state": "detected"} for i in range(30)]
+    return KetQuaVideo(vet=[KetQuaVet("render", 1, track=kr, khung_render=kr), KetQuaVet("cho_nguoi", 1, ly_do="x")], so_box=2, so_cum=2)
+
+
+@pytestmark_ff
+def test_bat_render_qd_de_them_vet_v2_le_da_render(monkeypatch, tmp_path):
+    """v2 có vết lẻ đã render mà video không render trọn ⇒ quỹ đạo tự vẽ RỒI đè thêm vết v2 lên đầu ra (trước đây vết bị bỏ)."""
+    monkeypatch.setattr(xu_ly_video, "chay_loi", lambda *a, **k: _v2_mot_vet_render_mot_vet_cho())
+    goi, that = [], render.render_video
+    monkeypatch.setattr(render, "render_video", lambda vao, khung, ra, *a, **k: (goi.append((vao, ra, len(khung))), that(vao, khung, ra, *a, **k))[1])
+    kq, hang, _ = _chay(monkeypatch, tmp_path, "bat", _best_json(BEST_HO1), "them")
+    assert kq["trang_thai"] == "render" and (hang["qd_quyet_dinh"], hang["qd_ly_do"]) == ("render_qd", "khong_can_v2")
+    assert len(goi) == 1 and goi[0][0].endswith(".qd.mp4") and goi[0][1] == kq["dau_ra"] and goi[0][2] == 30
+    assert cv2.VideoCapture(kq["dau_ra"]).isOpened() and not Path(goi[0][0]).exists()
+
+
+@pytestmark_ff
+def test_bat_render_qd_de_them_loi_giu_dau_ra_quy_dao(monkeypatch, tmp_path):
+    """Đè thêm vết v2 lỗi ⇒ giữ nguyên đầu ra quỹ đạo, video vẫn `render`."""
+    monkeypatch.setattr(xu_ly_video, "chay_loi", lambda *a, **k: _v2_mot_vet_render_mot_vet_cho())
+    def hong(*a, **k):
+        raise RuntimeError("ffmpeg hỏng")
+    monkeypatch.setattr(render, "render_video", hong)
+    kq, hang, _ = _chay(monkeypatch, tmp_path, "bat", _best_json(BEST_HO1), "them_loi")
+    assert kq["trang_thai"] == "render" and cv2.VideoCapture(kq["dau_ra"]).isOpened()
+    assert not Path(kq["dau_ra"]).with_suffix(".qd.mp4").exists()
