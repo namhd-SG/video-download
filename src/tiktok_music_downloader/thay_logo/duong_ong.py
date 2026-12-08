@@ -351,6 +351,23 @@ LY_DO_VONG_HAI = ("box agy không được vết nào phủ; vết dò lại t�
                   "cần người kiểm, máy không tự thay")
 
 
+# User chốt 08/12 ("che gì cũng được, quan trọng là che được"; job 21 v159 chữ "app:Rythmix" đứng yên ở đáy, agy chỉ khoanh 1 khung ⇒
+# bị bỏ): hạt giống 1–2 box vẫn TỰ render khi vết ĐỨNG YÊN và sống dài — dạng watermark chữ/icon tĩnh. Rủi ro gốc của luật hạt giống
+# nhỏ (v24 L2 chân người, v05 L2 phụ đề) là vết BÁM THEO nội dung di chuyển ⇒ vết di chuyển vẫn `cho_nguoi`.
+# v159: vết Rythmix sống 121/831 khung (4 s đầu), lệch p95 0 px ⇒ ngưỡng theo SỐ KHUNG tuyệt đối, không theo tỉ lệ video.
+DUNG_YEN_PX, DUNG_YEN_KHUNG_MIN = 2.0, 60
+
+
+def vet_dung_yen(v: KetQuaVet) -> bool:
+    """Tâm các khung render lệch trung vị ≤ DUNG_YEN_PX (p95) và có ≥ DUNG_YEN_KHUNG_MIN khung render có toạ độ."""
+    k = [e for e in v.khung_render if "x" in e]
+    if len(k) < DUNG_YEN_KHUNG_MIN:
+        return False
+    tam = np.array([(e["x"] + e["w"] / 2, e["y"] + e["h"] / 2) for e in k], dtype=float)
+    lech = np.hypot(*(tam - np.median(tam, axis=0)).T)
+    return float(np.percentile(lech, 95)) <= DUNG_YEN_PX
+
+
 def _xu_ly_cac_cum(nguon: NguonKhung, cum: list[list[BoxMoi]], vet: list[KetQuaVet], tu_render: bool = True,
                    neo_ai: list[BoxMoi] = (), moi_box: list[BoxMoi] | None = None, mien_tay: bool = False) -> list[BoxMoi]:
     """Xử lý từng cụm, thêm vào `vet`. Trả các box của cụm render mà vết KHÔNG phủ (số cụm agy gán nhầm, hoặc box giả lẫn vào).
@@ -375,14 +392,10 @@ def _xu_ly_cac_cum(nguon: NguonKhung, cum: list[list[BoxMoi]], vet: list[KetQuaV
         if not tu_render:  # vòng hai không bao giờ tự render ⇒ khỏi dò cả video để rồi bỏ (cùng tiền lệ hạt giống nhỏ dưới)
             vet.append(KetQuaVet("cho_nguoi", len(cl), nhan=_ten_cum(cl), ly_do=LY_DO_VONG_HAI))
             continue
-        if tu_render and len(cl) < CUM_LON and not any(b.nguon == "tay" for b in cl):
-            # hạt giống nhỏ không bao giờ tự render ở vòng một (xem dưới): khỏi dò cả video để rồi bỏ — đỡ vết/ảnh rác
-            vet.append(KetQuaVet("cho_nguoi", len(cl), nhan=_ten_cum(cl), ly_do=LY_DO_HAT_GIONG_NHO.format(n=len(cl))))
-            continue
         so_cum = {b.cum for b in cl}
         ai = [b for b in neo_ai if b.cum in so_cum]
         v = xu_ly_vet(nguon, cl, ai, moi_box) if ai else xu_ly_vet(nguon, cl, moi_box=moi_box)
-        if v.trang_thai == "render" and len(cl) < CUM_LON:
+        if v.trang_thai == "render" and len(cl) < CUM_LON and not vet_dung_yen(v):
             v.trang_thai, v.khung_render, v.ly_do = "cho_nguoi", [], LY_DO_HAT_GIONG_NHO.format(n=len(cl))
         vet.append(v)
         if v.trang_thai == "render":
