@@ -252,12 +252,27 @@ def test_bat_render_loi_ffmpeg_roi_v2_sach(monkeypatch, tmp_path):
 
 
 @pytestmark_ff
-def test_bat_render_qd_ma_loi_v2_khong_render_ghi_v2(monkeypatch, tmp_path):
+def test_bat_render_qd_ma_loi_v2_khong_render_van_ve_quy_dao(monkeypatch, tmp_path):
+    """User chốt 08/12: lõi v2 trượt (job 21 v156/v159) mà quỹ đạo đã khớp ⇒ quỹ đạo tự vẽ, video ra `render`."""
     from tiktok_music_downloader.thay_logo.duong_ong import KetQuaVideo
     monkeypatch.setattr(xu_ly_video, "chay_loi", lambda *a, **k: KetQuaVideo(vet=[], so_box=0, so_cum=0))
     kq, hang, _ = _chay(monkeypatch, tmp_path, "bat", _best_json(BEST_HO1), "tk")
-    assert kq["trang_thai"] == "cho_nguoi" and not (tmp_path / "ra_tk.mp4").exists()
-    assert (hang["qd_quyet_dinh"], hang["qd_ly_do"]) == ("v2", "tracker_khong_render")
+    assert kq["trang_thai"] == "render" and kq["dau_ra"] and cv2.VideoCapture(kq["dau_ra"]).isOpened()
+    assert (hang["qd_quyet_dinh"], hang["qd_ly_do"]) == ("render_qd", "khong_can_v2")
+    assert json.loads(hang["qd_logo_da_thay"])["khung_thay"] > 0
+
+
+@pytestmark_ff
+def test_bat_v2_khong_render_va_qd_loi_ve_cho_nguoi(monkeypatch, tmp_path):
+    """v2 trượt VÀ render quỹ đạo lỗi ⇒ chờ người, không file ra; lý do lỗi render giữ ở qd_ly_do."""
+    from tiktok_music_downloader.thay_logo.duong_ong import KetQuaVideo
+    monkeypatch.setattr(xu_ly_video, "chay_loi", lambda *a, **k: KetQuaVideo(vet=[], so_box=0, so_cum=0))
+    def hong(*a, **k):
+        raise RuntimeError("ffmpeg hỏng")
+    monkeypatch.setattr(render, "mo_ong_ffmpeg", hong)
+    kq, hang, _ = _chay(monkeypatch, tmp_path, "bat", _best_json(BEST_HO1), "tk2")
+    assert kq["trang_thai"] == "cho_nguoi" and not (tmp_path / "ra_tk2.mp4").exists()
+    assert hang["qd_quyet_dinh"] == "v2" and hang["qd_ly_do"].startswith("loi_render")
 
 
 @pytestmark_ff

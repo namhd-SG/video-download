@@ -30,10 +30,25 @@ def test_khoang_kep_dai_van_de_lai():
     assert cong.de_khi_biet_cho(_vet_kep(khoang=40)) == 39
 
 
-def test_khung_kiem_hinh_chan_khong_bao_gio_de_lai():
-    """Đè khung kiểm hình chặn từng làm hiện 2 logo (đo 22/10) ⇒ giữ chặn dù kẹp ngắn."""
+def test_khung_kiem_hinh_chan_kep_duoc_de_lai():
+    """User chốt 08/12 ("che gì cũng được"): khung kiểm hình chặn KẸP giữa hai neo, đi chậm ⇒ đè lại (job 21 v160 hết nháy qua phụ đề)."""
     t = _vet_kep(state="hidden_hinh")
-    assert cong.de_khi_biet_cho(t) == 0 and all(e["state"] == "hidden_hinh" for e in t[1:-1])
+    assert cong.de_khi_biet_cho(t) == 3 and all(e["state"] == "filled" and e["chan_cu"] == "hidden_hinh" for e in t[1:-1])
+
+
+def test_khung_kiem_hinh_con_score_van_phai_kep():
+    """hidden_hinh còn score (khung dò bị hạ) không được đè 'không cần kẹp' như cổng nội dung: ở mép vết ⇒ giữ chặn."""
+    t = [_dt(0, 100), _chan(1, 107, state="hidden_hinh", score=0.1)]
+    assert cong.de_khi_biet_cho(t) == 0 and t[1]["state"] == "hidden_hinh"
+    t = [_dt(0, 100), _chan(1, 107, state="hidden_hinh", score=0.1), _dt(2, 114)]
+    assert cong.de_khi_biet_cho(t) == 1 and t[1]["state"] == "detected"
+
+
+def test_khung_kiem_hinh_vet_nhay_hoac_buoc_nhanh_giu_chan():
+    """hinh_hut = vết nhảy sang chỗ không có logo ⇒ không đè; kẹp mà tâm đi > 25 px/khung ⇒ không đè."""
+    hut = dict(_chan(1, 107, state="hidden_hinh"), hinh_hut=0.3)
+    assert cong.de_khi_biet_cho([_dt(0, 100), hut, _dt(2, 114)]) == 0 and hut["state"] == "hidden_hinh"
+    assert cong.de_khi_biet_cho(_vet_kep(buoc=30, state="hidden_hinh")) == 0
 
 
 def test_buoc_nhay_giua_hai_neo_giu_chan():
