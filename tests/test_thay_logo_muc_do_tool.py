@@ -1,6 +1,6 @@
 """Mục quỹ đạo đo bằng scripts/them_muc_quy_dao.py (1 video / mẫu quảng cáo, 08/12): icon_mat_54 (icon mặt tròn ~96 px, 54.mp4, 349 khung)
 và icon_khien_107 (ô mờ + khiên xanh ~44 px, 107.mp4, 290 khung). Bảng ĐO THÔ từng khung qua thu_vien._gap_khuc, ngoài miền ⇒ từ chối,
-cổng nội dung chặn luôn (k_hat 0,6–1,4, kênh 0,6–2,0)."""
+cổng nội dung chặn luôn (ngưỡng riêng siết 08/12 theo dương thật + 39 nền ghép, lề 0,03)."""
 import json
 
 import numpy as np
@@ -71,6 +71,21 @@ def test_cong_duong_that_dat_bien_khong_dat(m):
     assert knd.dat_noi_dung({**g, "k_hat": k, "k_kenh": kk})
     for k2, kk2 in ((0.59, [1.0, 1.0, 1.0]), (1.41, [1.0, 1.0, 1.0]), (1.0, [1.0, 2.05, 1.0]), (1.0, [1.0, 0.5, 1.0]),
                     (float("nan"), [1.0, 1.0, 1.0]), (1.0, [1.0, 1.0])):
+        assert not knd.dat_noi_dung({**g, "k_hat": k2, "k_kenh": kk2}), (k2, kk2)
+
+
+# Biên dương ngoài cùng đo 08/12 (bootstrap thật + 39 nền goc/v* ghép; scratchpad cong5407): (k_hat, [Y, Cr, Cb]) min / max theo từng số
+DUONG_BIEN = {"icon_mat_54": ((0.929, [0.915, 0.828, 0.744]), (1.251, [1.252, 1.244, 1.252])),
+              "icon_khien_107": ((0.898, [0.846, 0.872, 0.808]), (1.137, [1.142, 1.156, 1.126]))}
+
+
+@pytest.mark.parametrize("m", sorted(MUC))
+def test_cong_siet_giu_bien_duong_chan_alpha_hue(m):
+    g = dict(n_khung=12, r_loi=0.99, r_mau=0.97, co_mau=True, muc_do=m)
+    for k, kk in DUONG_BIEN[m]:
+        assert knd.dat_noi_dung({**g, "k_hat": k, "k_kenh": kk}), (k, kk)
+    # alpha ×1,3 (54 đo 1,319) và kênh màu lệch kiểu hue +25 (54 Cb 1,833 ở v15) / tối hơn (Y 0,75) phải bị chặn
+    for k2, kk2 in ((1.319, [1.3, 1.0, 1.0]), (1.0, [1.0, 1.0, 1.833]), (1.0, [0.75, 1.0, 1.0]), (0.85, [1.0, 1.0, 1.0])):
         assert not knd.dat_noi_dung({**g, "k_hat": k2, "k_kenh": kk2}), (k2, kk2)
 
 

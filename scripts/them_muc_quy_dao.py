@@ -23,6 +23,9 @@ S, H = 128, 64
 # Dò = ĐIỂM thông cao XÁM (logo bán trong suốt: kênh R−G/B−G chỉ là nhiễu ⇒ điểm TB 3 kênh ~0,45 dù đúng chỗ) + K ứng viên/khung + quy hoạch động (DP) theo vết.
 K_UNG, VAN_MEM, PHAT_NHAY, PHAT_TRAN = 8, 40.0, 60.0, 0.15   # DP: vượt VAN_MEM px/khung phạt (d−VAN_MEM)/PHAT_NHAY, trần PHAT_TRAN (cho phép nhảy cắt cảnh/đỉnh nảy, tốc độ tới ~190 px/khung)
 DIEM_CHAC, DIEM_YEU, CUA_SO = 0.5, 0.35, 40
+# Trạng thái TẮT (logo vắng/chưa hiện) trong DP: điểm sàn DIEM_TAT, vào/ra tắt phạt PHAT_TAT ⇒ khung logo vắng không bị vật thể khác điểm < DIEM_TAT
+# kéo đi (agy R1b Q5c). Vật thể giả điểm cao hơn vẫn có thể thắng ⇒ khung "nhảy đi rồi nhảy về" (đoạn ≤ DOAN_NGHI khung) bị ĐÁNH DẤU nghi_ngo để soi mắt.
+DIEM_TAT, PHAT_TAT, DOAN_NGHI = 0.35, 0.05, 12
 
 
 def kenh(f):
@@ -78,19 +81,46 @@ def ung_vien(s, ox, oy, k=K_UNG, bk=22):
 
 
 def duong_dp(C):
-    """C (n,K,3) ⇒ vết (n,3) tối đa tổng điểm − phạt nhảy. Phạt trần ⇒ nhảy 1 khung (cắt cảnh) rẻ, đỉnh nảy 190 px/khung vẫn qua."""
+    """C (n,K,3) ⇒ vết (n,3) tối đa tổng điểm − phạt nhảy. Phạt trần ⇒ nhảy 1 khung (cắt cảnh) rẻ, đỉnh nảy 190 px/khung vẫn qua.
+    Thêm trạng thái TẮT (cột K, điểm DIEM_TAT): khung chọn TẮT trả (0, NaN, NaN). Tắt→bật: phạt nhảy tính từ vị trí bật CUỐI trước đó."""
     n, K = C.shape[:2]
-    cost, bp = np.zeros((n, K)), np.zeros((n, K), int)
-    cost[0] = -C[0, :, 0]
+    cost, bp = np.zeros((n, K + 1)), np.zeros((n, K + 1), int)
+    cuoi = np.full((n, K + 1, 2), np.nan)          # vị trí bật cuối cùng trên đường tốt nhất tới (i, trạng thái)
+    cost[0, :K], cost[0, K] = -C[0, :, 0], -DIEM_TAT + PHAT_TAT
+    cuoi[0, :K] = C[0, :, 1:]
     for i in range(1, n):
-        d = np.hypot(C[i, :, None, 1] - C[i - 1, None, :, 1], C[i, :, None, 2] - C[i - 1, None, :, 2])
-        t = cost[i - 1][None, :] + np.minimum(np.maximum(d - VAN_MEM, 0) / PHAT_NHAY, PHAT_TRAN)
-        bp[i], cost[i] = t.argmin(1), t.min(1) - C[i, :, 0]
+        q = cuoi[i - 1]                            # (K+1, 2): vị trí bật cuối của mỗi trạng thái trước
+        d = np.hypot(C[i, :, None, 1] - q[None, :, 0], C[i, :, None, 2] - q[None, :, 1])
+        ph = np.where(np.isfinite(d), np.minimum(np.maximum(d - VAN_MEM, 0) / PHAT_NHAY, PHAT_TRAN), 0.0)
+        ph[:, K] += PHAT_TAT                       # ra khỏi TẮT
+        t = cost[i - 1][None, :] + ph
+        bp[i, :K], cost[i, :K] = t.argmin(1), t.min(1) - C[i, :, 0]
+        cuoi[i, :K] = C[i, :, 1:]
+        tt = cost[i - 1] + np.r_[np.full(K, PHAT_TAT), 0.0]   # vào TẮT / ở lại TẮT
+        bp[i, K] = int(tt.argmin()); cost[i, K] = tt.min() - DIEM_TAT
+        cuoi[i, K] = cuoi[i - 1, bp[i, K]]
     k = int(cost[-1].argmin()); p = [k]
     for i in range(n - 1, 0, -1):
         k = bp[i, k]; p.append(k)
     p = p[::-1]
-    return np.array([C[i, p[i]] for i in range(n)])
+    return np.array([C[i, p[i]] if p[i] < K else (0.0, np.nan, np.nan) for i in range(n)])
+
+
+def nghi_ngo(vet):
+    """Chỉ số khung thuộc đoạn ≤ DOAN_NGHI khung mà vết NHẢY ĐI (> VAN_MEM px) rồi NHẢY VỀ: điểm quay về cách điểm trước khi nhảy
+    ≤ VAN_MEM·số khung trôi qua VÀ ≤ nửa cú nhảy đi — có thể là vật thể giả (hoặc logo nhảy lệch thật như 76 f86) ⇒ không tự loại, chỉ báo để soi mắt."""
+    b = np.flatnonzero(np.isfinite(vet[:, 1]))
+    out = []
+    for j in range(1, len(b)):
+        d_di = np.hypot(*(vet[b[j], 1:] - vet[b[j - 1], 1:]))
+        if d_di <= VAN_MEM:
+            continue
+        for e in range(j + 1, min(j + 1 + DOAN_NGHI, len(b))):
+            d_ve = np.hypot(*(vet[b[e], 1:] - vet[b[j - 1], 1:]))
+            if d_ve <= min(VAN_MEM * (b[e] - b[j - 1]), 0.5 * d_di):
+                out += [int(v) for v in b[j:e]]
+                break
+    return sorted(set(out))
 
 
 def do_vet(hs, T, pad):
@@ -101,7 +131,9 @@ def do_vet(hs, T, pad):
 
 def mau_trung_vi(hs, vet, th, tw, pad):
     """Mẫu tự dựng: trung vị các mảnh thông cao quanh vị trí vết ở nửa khung điểm cao nhất ⇒ nền trôi mất, logo ở lại (không lệ thuộc nền ảnh mẫu)."""
-    ok = np.argsort(-vet[:, 0])[:max(8, len(vet) // 2)]
+    ok = [i for i in np.argsort(-vet[:, 0])[:max(8, len(vet) // 2)] if vet[i, 0] >= DIEM_CHAC and np.isfinite(vet[i, 1])]  # chỉ khung chắc (logo tắt nhiều không làm bẩn mẫu)
+    if len(ok) < 3:
+        raise ValueError(f"chỉ {len(ok)} khung điểm ≥ {DIEM_CHAC}: mẫu/hộp không bắt được logo")
     cr = []
     for i in ok:
         for h in hs:
@@ -125,7 +157,9 @@ def do_duong(videos_khung, T):
     vet = do_vet(hs, T1, pad)
     sc, x, y = vet[:, 0], vet[:, 1].copy(), vet[:, 2].copy()
     # KHÔNG loại "đốm lẻ": video 76 có khung logo nhảy lệch 1 khung thật (khung 86/257), điểm cao + soi mắt xác nhận ⇒ chỉ tin điểm
-    chac = sc >= DIEM_CHAC
+    chac = (sc >= DIEM_CHAC) & np.isfinite(x)
+    if not chac.any():
+        raise ValueError("không khung nào chắc: mẫu/hộp không bắt được logo")
     nguon = chac.astype(int) * 2
     tt = np.arange(n)
     gx, gy = np.interp(tt, tt[chac], x[chac]), np.interp(tt, tt[chac], y[chac])
@@ -138,6 +172,8 @@ def do_duong(videos_khung, T):
         else:
             x[i], y[i] = gx[i], gy[i]
     km = [np.c_[sc, x, y]]
+    do_duong.nghi_ngo = nghi_ngo(vet)   # báo cáo (không đổi bảng)
+    do_duong.tat = [int(i) for i in np.flatnonzero(~np.isfinite(vet[:, 1]) & (nguon == 0))]   # DP chọn TẮT và cửa sổ cũng không thấy ⇒ có thể logo vắng (đặt k_dau = 0)
     return km, np.c_[x, y], nguon
 
 
@@ -161,6 +197,8 @@ def uoc_logo(videos_khung, bang, canh):
                     DEN.append(cr.astype(np.float32))
                 SJ.append(cr.astype(np.float32)); SI.append(cv2.inpaint(cr, vung, 8, cv2.INPAINT_TELEA).astype(np.float32))
                 W.append(1 / (1 + (sd / 6) ** 2))
+    if not W:
+        raise ValueError(f"0 khung có vùng logo nằm trong khung (lề {m} px): không ước được logo")
     SJ, SI, W = np.array(SJ), np.array(SI), np.array(W)[:, None, None, None]
     w = W * np.ones_like(SJ)
     for _ in range(3):
@@ -192,20 +230,20 @@ def main():
         ys, xs = np.nonzero(a.mean(2) > 0.1)
         if not len(xs):
             break
-        dich += ((xs.min() + xs.max()) / 2 - (S - 1) / 2, (ys.min() + ys.max()) / 2 - (S - 1) / 2)
+        dich += ((xs.min() + xs.max()) / 2 - H, (ys.min() + ys.max()) / 2 - H)   # cat() đặt (cx, cy) vào điểm ảnh H (không phải (S−1)/2: lệch +0,5 px — agy R1b)
     a, A, vung, nk = uoc_logo(vk, bang + dich, ar.canh)
     bang = bang + dich
     am = a.mean(2); ys, xs = np.nonzero(am > 0.1)
     np.save(ra / "bang.npy", bang)
     json.dump({"ghi_chu": f"{ar.muc}: bang do tho tung khung ({len(bang)} khung) tu {', '.join(Path(v).name for v in ar.videos)} (scripts/them_muc_quy_dao.py)",
-               "fps_goc": float(fps[0]), "T": list(range(len(bang))), "diem": [[round(float(x), 1), round(float(y), 1)] for x, y in bang], "nb": 900},
+               "fps_goc": float(fps[0]), "T": list(range(len(bang))), "diem": [[round(float(x), 1), round(float(y), 1)] for x, y in bang], "nb": max(900, len(bang))},
               open(ra / f"{ar.muc}_pose.json", "w"), ensure_ascii=False, indent=1)
     np.savez(ra / f"logo_{ar.muc}.npz", a=a, aC=A, vung=vung)
     C = np.where(a > 0.05, A / np.maximum(a, 1e-3), 0)
     cv2.imwrite(str(ra / f"logo_{ar.muc}.png"), np.hstack([cv2.resize(np.dstack([am * 255] * 3).clip(0, 255).astype(np.uint8), None, fx=3, fy=3, interpolation=0),
                                                          cv2.resize(C.clip(0, 255).astype(np.uint8), None, fx=3, fy=3, interpolation=0)]))
     bc = {"muc": ar.muc, "so_video": len(vk), "so_khung": len(bang), "fps": fps, "chac": int((nguon == 2).sum()), "cua_so": int((nguon == 1).sum()),
-          "noi_suy": [int(i) for i in np.nonzero(nguon == 0)[0]], "dich_tam": [round(float(v), 1) for v in dich], "khung_uoc_logo": nk,
+          "noi_suy": [int(i) for i in np.nonzero(nguon == 0)[0]], "nghi_ngo": getattr(do_duong, "nghi_ngo", []), "tat": getattr(do_duong, "tat", []), "dich_tam": [round(float(v), 1) for v in dich], "khung_uoc_logo": nk,
           "logo_rong_cao": [int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1)] if len(xs) else None,
           "a_p50_p90_max": [round(float(v), 3) for v in np.percentile(am[am > 0.05], [50, 90, 100])] if (am > 0.05).any() else None,
           "x_min_max": [round(float(bang[:, 0].min()), 1), round(float(bang[:, 0].max()), 1)],

@@ -33,22 +33,24 @@ TI_MAU = 0.15                    # mẫu "có màu" khi độ lệch chuẩn T(C
 # k_hat (hệ số khớp biên độ) của logo thật 74/90/91 = 1,01–1,16, logo đổi màu/xám ≤ 0,35, âm v25 = 0,14 ⇒ ngưỡng 0,6.
 # R2b: k_hat gộp 3 kênh vẫn lọt logo vàng/lục lam (0,61/0,82) ⇒ đòi thêm k TỪNG KÊNH (Y, Cr, Cb, không trừ TB) ≥ ngưỡng:
 # đổi màu làm lệch dấu ở ít nhất một kênh màu.
-K_HAT_MIN: dict[str, float] = {"icon_xanh_la": 0.6, "icon_lynix": 0.4, "icon_p_tim": 0.6, "icon_mat_54": 0.6, "icon_khien_107": 0.6}
+K_HAT_MIN: dict[str, float] = {"icon_xanh_la": 0.6, "icon_lynix": 0.4, "icon_p_tim": 0.6, "icon_mat_54": 0.90, "icon_khien_107": 0.87}
 # Cận dưới k TỪNG KÊNH (Y, Cr, Cb) (mặc định = K_HAT_MIN của mục cho cả 3). Lynix (đỏ, a≈0,2, nền bận) — agy R1b Q2:
 # - Cr là kênh mạnh của logo đỏ: dương thật k_Cr ≥ 0,62 (39 nền goc/v* ghép logo thật) ⇒ đòi ≥ 0,5; logo đỏ NHẠT/TỐI đậm 1,5–2× có k_Cr 0,25–0,49.
 # - Cb yếu (81 gộp 0,19, nhiễu theo bộ khung) ⇒ chỉ đòi KHÔNG ĐỔI DẤU (≥ 0): logo lệch sắc −15° có k_Cb ≤ −0,10.
 # - chữ P tím (82/83, đục 0,6–0,8, nền phẳng ⇒ k ổn định): thật 82/83 bốc 12 khung ×2000: Y 0,91–1,22, Cr 0,88–1,14, Cb 0,85–1,07;
 #   39 nền goc/v* ghép P thật: Y 0,87–1,33, Cr 0,93–1,07, Cb 0,97–1,02 ⇒ cửa Y ≥ 0,75 (P tối V0,7 đậm 1,5× có Y 0,09–0,65), Cr/Cb 0,75–1,3
 #   (lệch sắc ≥ +25° có Cr ≤ 0,61; −30° có Cr ≥ 1,39 hoặc Cb ≤ 0,75). Lọt: lệch sắc ±15° trên 2/3 nền (gần như chính chữ P). Đo 08/12.
-K_KENH_MIN: dict[str, tuple[float, float, float]] = {"icon_lynix": (0.1, 0.5, 0.0), "icon_p_tim": (0.75, 0.75, 0.75)}
+# 54/107 (siết 08/12, agy R1b Q4): dương = bootstrap thật + 39 nền goc/v* ghép, lề 0,03; chặn alpha ×1,3/×1,5, desat, hue ≥ 25 (54: trừ v25), xem plan.
+K_KENH_MIN: dict[str, tuple[float, float, float]] = {"icon_lynix": (0.1, 0.5, 0.0), "icon_p_tim": (0.75, 0.75, 0.75),
+                                                    "icon_mat_54": (0.88, 0.80, 0.71), "icon_khien_107": (0.82, 0.84, 0.78)}
 # Tỉ lệ k_Cr / k_Y tối thiểu (logo đỏ nhạt/tối hơn nhưng đậm hơn: Y lên, Cr tụt ⇒ tỉ lệ 0,21–0,49; thật 61/100/81 ≥ 0,85).
 TI_CR_Y_MIN: dict[str, float] = {"icon_lynix": 0.6}
 # R3b: k tỉ lệ với độ đục ⇒ logo lạ ĐẬM hơn (a 0,46–1,0, kể cả sai màu) đẩy mọi k vượt cận dưới ⇒ thêm CẬN TRÊN, số phải hữu hạn.
 # Dương thật: 74/90/91 k_hat 1,06–1,16, k_kenh ≤ 1,51; 38 nền goc/v* đè logo thật k_hat ≤ 1,14, k_kenh ≤ 1,81. Lọt R3b: k_hat ≥ 1,46 hoặc kênh ≥ 2,05.
 # lynix: dương 96 khung ≤ 1,26; cùng màu đậm 1,5× = 1,46. p_tim: dương ≤ 1,14 (thật) / 1,09 (ghép); cùng màu đậm 1,5× = 1,48–1,53.
-K_HAT_MAX: dict[str, float] = {"icon_xanh_la": 1.6, "icon_lynix": 1.4, "icon_p_tim": 1.4, "icon_mat_54": 1.4, "icon_khien_107": 1.4}
+K_HAT_MAX: dict[str, float] = {"icon_xanh_la": 1.6, "icon_lynix": 1.4, "icon_p_tim": 1.4, "icon_mat_54": 1.28, "icon_khien_107": 1.17}
 # Cận trên k TỪNG KÊNH (Y, Cr, Cb).
-K_KENH_MAX: dict[str, tuple[float, float, float]] = {"icon_xanh_la": (2.0,) * 3, "icon_lynix": (2.0,) * 3, "icon_p_tim": (2.0, 1.3, 1.3), "icon_mat_54": (2.0,) * 3, "icon_khien_107": (2.0,) * 3}
+K_KENH_MAX: dict[str, tuple[float, float, float]] = {"icon_xanh_la": (2.0,) * 3, "icon_lynix": (2.0,) * 3, "icon_p_tim": (2.0, 1.3, 1.3), "icon_mat_54": (1.28, 1.27, 1.28), "icon_khien_107": (1.17, 1.19, 1.16)}
 R_LOI_MIN, R_MAU_MIN = 0.25, 0.10
 # RANH MÀN KẾT (agy R1b Q1): mục có màn kết cố định DUOI_KET_GIAY giả định ranh ở n − m. Video cắt đuôi (thiếu màn kết) ⇒ logo cũ lộ ở
 # m khung cuối; màn kết dài hơn ⇒ gỡ + dán logo mới lên nền sạch. Đo k_hat gộp RANH_SO khung (bước 2) ngay TRƯỚC và ngay SAU ranh:
@@ -152,15 +154,21 @@ def _thong_cao(g: np.ndarray) -> np.ndarray:
 
 def do_noi_dung_phu_kin(video: str, best: dict, muc: str) -> dict:
     """Đo NCC mẫu xoay (thu_vien.doc_logo()[muc]['L0'], lõi 72% như bộ nhận) tại tư thế bảng trên ≤ SO_KHUNG_DO khung 15–85% độ dài. Ném ValueError nếu video hỏng.
-    Mục có `ncc_thong_cao` (logo bán trong suốt, icon_mat_76): NCC trên thông cao của cả mẫu và khung (đo 08/12: 76 TB 0,70 vs xám thô 0,49; video khác ~0,05)."""
+    Khung đưa về TV.KHUNG_GOC (720×1280) như bộ nhận ⇒ mẫu/σ/±NCC_DICH đúng mọi độ phân giải 9:16 (agy R1b Q5b: 1080p từng trượt 100%).
+    Mục có `ncc_thong_cao` (logo bán trong suốt, icon_mat_76): NCC trên thông cao của cả mẫu và khung, lấy max(NCC L0, NCC L1)
+    (L0 = logo trên nền đen, L1 = trên nền trắng: nền sáng/tối đều khớp). `ncc_q` = nửa cạnh lõi (mặc định 36% cạnh mẫu);
+    76: 30 ⇒ lõi 60 px nằm hẳn trong khối 73 px (lõi 92 px ôm viền đệm 0 ⇒ nền sáng trượt, ô trắng rỗng gần đạt — agy R1b)."""
     from . import CAU_HINH
     from . import thu_vien as TV
     from .tu_the_khung import tu_the_khung
 
-    loc = _thong_cao if CAU_HINH[muc].get("ncc_thong_cao") else (lambda x: x)
-    L = TV.doc_logo()[muc]["L0"].astype(np.float32)
-    h, w = L.shape
-    q = int(min(h, w) * 0.36)
+    cfg = CAU_HINH[muc]
+    hc = bool(cfg.get("ncc_thong_cao"))
+    loc = _thong_cao if hc else (lambda x: x)
+    lg = TV.doc_logo()[muc]
+    mau = [lg["L0"].astype(np.float32)] + ([lg["L1"].astype(np.float32)] if hc else [])
+    h, w = mau[0].shape
+    q = int(cfg.get("ncc_q") or min(h, w) * 0.36)
     cap = cv2.VideoCapture(video)
     try:
         if not cap.isOpened():
@@ -176,13 +184,18 @@ def do_noi_dung_phu_kin(video: str, best: dict, muc: str) -> dict:
             if not ok:
                 continue
             cx, cy, g = (float(v) for v in poses[i])
-            sx, sy, _s = he_so(*f.shape[:2])
-            r = cv2.warpAffine(L, cv2.getRotationMatrix2D((w / 2, h / 2), g, 1), (w, h), borderMode=cv2.BORDER_REFLECT)
-            T = np.ascontiguousarray(loc(r)[h // 2 - q:h // 2 + q, w // 2 - q:w // 2 + q])
-            X, Y, m = int(round(cx * sx)), int(round(cy * sy)), q + NCC_DICH
-            gx = loc(cv2.copyMakeBorder(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), m, m, m, m, cv2.BORDER_REPLICATE).astype(np.float32))
-            s = cv2.matchTemplate(gx[Y:Y + 2 * m + 1, X:X + 2 * m + 1], T, cv2.TM_CCOEFF_NORMED)
-            ncc.append(float(np.nan_to_num(s, nan=-1.0).max()))
+            gr = cv2.cvtColor(f, cv2.COLOR_BGR2GRAY)
+            if (gr.shape[1], gr.shape[0]) != TV.KHUNG_GOC:
+                gr = cv2.resize(gr, TV.KHUNG_GOC, interpolation=cv2.INTER_AREA)
+            X, Y, m = int(round(cx)), int(round(cy)), q + NCC_DICH
+            gx = loc(cv2.copyMakeBorder(gr, m, m, m, m, cv2.BORDER_REPLICATE).astype(np.float32))[Y:Y + 2 * m + 1, X:X + 2 * m + 1]
+            M = cv2.getRotationMatrix2D((w / 2, h / 2), g, 1)
+            tot = -1.0
+            for L in mau:
+                r = cv2.warpAffine(L, M, (w, h), borderMode=cv2.BORDER_REFLECT)
+                T = np.ascontiguousarray(loc(r)[h // 2 - q:h // 2 + q, w // 2 - q:w // 2 + q])
+                tot = max(tot, float(np.nan_to_num(cv2.matchTemplate(gx, T, cv2.TM_CCOEFF_NORMED), nan=-1.0).max()))
+            ncc.append(tot)
     finally:
         cap.release()
     a = np.array(ncc, float)

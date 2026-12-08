@@ -145,8 +145,9 @@ def bien_the() -> list[tuple]:
                     cx0, cy0 = b00.tam
                     b = TV.HamTuThe(lambda t, b=b0, s=s, cx0=cx0, cy0=cy0: (cx0 + s * (b[t][0] - cx0), cy0 + s * (b[t][1] - cy0), b[t][2]),
                                     len(b0), (cx0, cy0))
+                # có xoay = bảng có góc ≠ 0 (bỏ đuôi NaN "không biết": NaN truthy từng làm mục không xoay chạy 36 góc — agy R1b Q3)
                 ten = q.ten + (f"~{tn}" if tn else "") + ("" if s == 1.0 else f"@{s:g}")
-                out.append((ten, q.ten, tn, s, b, bool(bang_ and np.any(b[:, 2])), q.cac_muc, q.fps_goc))
+                out.append((ten, q.ten, tn, s, b, bool(bang_ and np.any(np.nan_to_num(b[:, 2]))), q.cac_muc, q.fps_goc))
     return out
 
 

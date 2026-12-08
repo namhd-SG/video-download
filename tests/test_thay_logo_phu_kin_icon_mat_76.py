@@ -61,3 +61,42 @@ def test_thay_khung_dan_duc_phu_kin_logo_cu(cx, cy):
     y0, y1, x0, x1 = rois[0]
     ngoai = np.ones((1280, 720), bool); ngoai[y0:y1, x0:x1] = False
     assert np.array_equal(o[ngoai], f[ngoai])                          # 0 px ngoài ROI đổi
+
+
+def _video(tmp_path, wh, nen, co_logo=True, n=40):
+    """Video tổng hợp n khung kích thước wh: nền xám `nen` + nhiễu nhẹ, dán logo 76 (J = L0 + (1−a)·nền) tại bảng (toạ độ 720×1280 co giãn)."""
+    lg = TV.doc_logo()[M]
+    L0, a = lg["L0"].astype(np.float32), lg["a"].astype(np.float32)
+    b = TV._gap_khuc("icon_mat_76_pose.json")
+    W, H = wh
+    p = str(tmp_path / f"v{W}_{nen}_{int(co_logo)}.avi")
+    vw = cv2.VideoWriter(p, cv2.VideoWriter_fourcc(*"MJPG"), 30.0, (W, H))
+    rng = np.random.default_rng(1)
+    for i in range(n):
+        g = np.full((1280, 720), float(nen), np.float32) + rng.normal(0, 4, (1280, 720)).astype(np.float32)
+        if co_logo:
+            cx, cy = (int(round(v)) for v in b[i, :2])
+            h = L0.shape[0] // 2
+            y0, x0 = cy - h, cx - h
+            ys, xs = slice(max(y0, 0), min(y0 + 2 * h, 1280)), slice(max(x0, 0), min(x0 + 2 * h, 720))
+            ly, lx = slice(ys.start - y0, ys.stop - y0), slice(xs.start - x0, xs.stop - x0)
+            g[ys, xs] = L0[ly, lx] + (1 - a[ly, lx]) * g[ys, xs]
+        f = cv2.cvtColor(np.clip(g, 0, 255).astype(np.uint8), cv2.COLOR_GRAY2BGR)
+        vw.write(cv2.resize(f, (W, H), interpolation=cv2.INTER_AREA) if (W, H) != (720, 1280) else f)
+    vw.release()
+    return p
+
+
+@pytest.mark.parametrize("wh", [(720, 1280), (1080, 1920), (360, 640)])
+@pytest.mark.parametrize("nen", [40, 200])  # nền tối + nền sáng (agy R1b: lõi 92 px trượt nền sáng)
+def test_cong_phu_kin_dat_moi_do_phan_giai(tmp_path, wh, nen):
+    from tiktok_music_downloader.thay_logo.quy_dao import kiem_noi_dung as knd
+    so = knd.do_noi_dung(_video(tmp_path, wh, nen), BEST, M)
+    assert knd.dat_noi_dung(so), so
+
+
+@pytest.mark.parametrize("nen", [40, 200])
+def test_cong_phu_kin_chan_khi_khong_co_logo(tmp_path, nen):
+    from tiktok_music_downloader.thay_logo.quy_dao import kiem_noi_dung as knd
+    so = knd.do_noi_dung(_video(tmp_path, (1080, 1920), nen, co_logo=False), BEST, M)
+    assert not knd.dat_noi_dung(so), so

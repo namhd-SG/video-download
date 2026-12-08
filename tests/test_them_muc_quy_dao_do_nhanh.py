@@ -55,3 +55,28 @@ def test_uoc_logo_nhan_khung_sat_mep():
     a, A, vung, nk = tm.uoc_logo([khung], vet, 32)
     assert nk >= 15 and a.shape == (tm.S, tm.S, 3) and np.isfinite(A).all()
     assert a.max() <= 0.98 and a[vung == 0].max() == 0   # ngoài vùng = 0 (nền ngẫu nhiên quá nhiễu để đo alpha, chỉ kiểm khuôn)
+
+
+def _C(n, s_that, s_gia, tat, K=3):
+    """Ứng viên tổng hợp: logo thật đi ngang 10 px/khung; vật thể giả đứng ở (550, 1000); khung trong `tat` logo vắng (điểm 0,22)."""
+    C = np.zeros((n, K, 3))
+    for i in range(n):
+        C[i, 0] = (0.22 if i in tat else s_that, 100 + 10 * i, 300)
+        C[i, 1] = (s_gia, 550, 1000)
+        C[i, 2] = (0.1, 50, 50)
+    return C
+
+
+@pytest.mark.parametrize("dai", [1, 4, 20])
+def test_dp_logo_vang_khong_bi_vat_gia_yeu_bat_coc(dai):
+    tat = set(range(50, 50 + dai))
+    v = tm.duong_dp(_C(100, 0.8, 0.30, tat))           # vật giả 0,30 < DIEM_TAT
+    assert not (v[:, 2] == 1000).any()
+    assert all(not np.isfinite(v[i, 1]) or v[i, 1] == 100 + 10 * i for i in range(100))
+
+
+def test_dp_vat_gia_manh_bi_danh_dau_nghi_ngo():
+    tat = set(range(50, 54))
+    v = tm.duong_dp(_C(100, 0.8, 0.55, tat))           # vật giả 0,55 > DIEM_TAT ⇒ DP có thể nhảy sang, nhưng phải được BÁO
+    gia = [i for i in range(100) if v[i, 2] == 1000]
+    assert set(gia) <= set(tm.nghi_ngo(v))
