@@ -66,7 +66,7 @@ THAT = {"icon_mat_54": (1.013, [1.021, 0.924, 1.001]), "icon_khien_107": (1.006,
 
 @pytest.mark.parametrize("m", sorted(MUC))
 def test_cong_duong_that_dat_bien_khong_dat(m):
-    g = dict(n_khung=12, r_loi=0.99, r_mau=0.97, co_mau=True, muc_do=m)
+    g = dict(n_khung=12, r_loi=0.99, r_mau=0.97, co_mau=True, muc_do=m, rho_du=0.08)
     k, kk = THAT[m]
     assert knd.dat_noi_dung({**g, "k_hat": k, "k_kenh": kk})
     for k2, kk2 in ((0.59, [1.0, 1.0, 1.0]), (1.41, [1.0, 1.0, 1.0]), (1.0, [1.0, 2.05, 1.0]), (1.0, [1.0, 0.5, 1.0]),
@@ -74,14 +74,14 @@ def test_cong_duong_that_dat_bien_khong_dat(m):
         assert not knd.dat_noi_dung({**g, "k_hat": k2, "k_kenh": kk2}), (k2, kk2)
 
 
-# Biên dương ngoài cùng đo 08/12 (bootstrap thật + 39 nền goc/v* ghép; scratchpad cong5407): (k_hat, [Y, Cr, Cb]) min / max theo từng số
-DUONG_BIEN = {"icon_mat_54": ((0.929, [0.915, 0.828, 0.744]), (1.251, [1.252, 1.244, 1.252])),
+# Biên dương ngoài cùng đo 08/12 (bootstrap thật + nền goc/v* ghép; 54 bỏ v40 trùng byte 54.mp4 — scratchpad cong54rho): (k_hat, [Y, Cr, Cb]) min / max
+DUONG_BIEN = {"icon_mat_54": ((0.929, [0.915, 0.828, 0.744]), (1.099, [1.118, 1.126, 1.144])),
               "icon_khien_107": ((0.898, [0.846, 0.872, 0.808]), (1.137, [1.142, 1.156, 1.126]))}
 
 
 @pytest.mark.parametrize("m", sorted(MUC))
 def test_cong_siet_giu_bien_duong_chan_alpha_hue(m):
-    g = dict(n_khung=12, r_loi=0.99, r_mau=0.97, co_mau=True, muc_do=m)
+    g = dict(n_khung=12, r_loi=0.99, r_mau=0.97, co_mau=True, muc_do=m, rho_du=0.08)
     for k, kk in DUONG_BIEN[m]:
         assert knd.dat_noi_dung({**g, "k_hat": k, "k_kenh": kk}), (k, kk)
     # alpha ×1,3 (54 đo 1,319) và kênh màu lệch kiểu hue +25 (54 Cb 1,833 ở v15) / tối hơn (Y 0,75) phải bị chặn
@@ -107,3 +107,14 @@ def test_nap_ban_do_khop_logo_thu_vien(m):
     assert lg["logo"] == m and lg["L0"].shape == lg["a"].shape == (128, 128)
     z = np.load(nap.THU_MUC_RENDER / f"bd_{m}.npz", allow_pickle=False)
     assert float(np.abs(lg["a"] - z["a"].mean(2)).max()) < 1e-6
+
+
+def test_cong_54_ha_tran_va_rho_du():
+    """agy R2b Q4/Q7: 54 trần cũ 1,28 do nền v40 trùng 54.mp4; ca lọt cũ (v40 1,25, dark V0.7 rho 0,63, hue ±30 rho 0,30) giờ bị chặn; dương sạch giữ."""
+    g = dict(n_khung=12, r_loi=0.99, r_mau=0.97, co_mau=True, muc_do="icon_mat_54")
+    assert knd.dat_noi_dung({**g, "k_hat": 1.013, "k_kenh": [1.021, 0.924, 1.001], "rho_du": 0.211})   # thật k + rho dương cao nhất (v26)
+    assert not knd.dat_noi_dung({**g, "k_hat": 1.25, "k_kenh": [1.25, 1.24, 1.25], "rho_du": 0.08})     # dán 2 lần (v40)
+    for rho in (0.63, 0.30, 0.26, None, float("nan")):                                                  # dark V0.7 / hue ±30 / sát ngưỡng / thiếu
+        assert not knd.dat_noi_dung({**g, "k_hat": 1.0, "k_kenh": [1.0, 1.0, 1.0], "rho_du": rho}), rho
+    g107 = {**g, "muc_do": "icon_khien_107"}                                                           # 107 không có cổng rho_du
+    assert knd.dat_noi_dung({**g107, "k_hat": 1.006, "k_kenh": [1.036, 0.952, 0.957]})

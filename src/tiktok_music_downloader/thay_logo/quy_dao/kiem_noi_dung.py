@@ -5,7 +5,7 @@ Cách đo (agy Cách 1, plan 261204-1606): trên M khung trong 15–85% độ d�
 TOẠ ĐỘ LOGO; mô hình trộn J = a·C + (1−a)·I ⇒ Δ = J − Î ≈ k·T với T = a0·(C − Î), Î = trung vị VÀNH ngoài logo (YCrCb).
 - `r_loi`: Pearson CÓ DẤU giữa Δ và T trên LÕI (a0 > 0,05 co vào ~6 px ⇒ bỏ cạnh ô tối chung), kênh [Y, 1,5·Cr, 1,5·Cb] (bù màu yếu hơn sáng).
   Gộp: Δ và T cộng dồn qua khung trước khi tính r (nền đổi chỗ theo khung ⇒ triệt tiêu; logo cộng hưởng).
-- `r_mau`: như trên chỉ Cr, Cb (chỉ khi mẫu có màu). `k_hat` = <Δ,T>/<T,T>. `rho_du` = ‖Δ − k̂T‖/‖Δ‖ (chỉ ghi).
+- `r_mau`: như trên chỉ Cr, Cb (chỉ khi mẫu có màu). `k_hat` = <Δ,T>/<T,T>. `rho_du` = ‖Δ − k̂T‖/‖Δ‖ (cổng chỉ với mục trong RHO_DU_MAX).
 - `r_khung_tb`: trung bình cắt tỉa r từng khung (đối chiếu). Khung cháy sáng (>25% lõi Y ≥ 250) bị bỏ.
 Mọi hàm ở đây KHÔNG ghi đĩa; `do_noi_dung` có thể ném — nơi gọi (`danh_gia_bong`) bắt và coi như KHÔNG ĐẠT.
 """
@@ -48,9 +48,14 @@ TI_CR_Y_MIN: dict[str, float] = {"icon_lynix": 0.6}
 # R3b: k tỉ lệ với độ đục ⇒ logo lạ ĐẬM hơn (a 0,46–1,0, kể cả sai màu) đẩy mọi k vượt cận dưới ⇒ thêm CẬN TRÊN, số phải hữu hạn.
 # Dương thật: 74/90/91 k_hat 1,06–1,16, k_kenh ≤ 1,51; 38 nền goc/v* đè logo thật k_hat ≤ 1,14, k_kenh ≤ 1,81. Lọt R3b: k_hat ≥ 1,46 hoặc kênh ≥ 2,05.
 # lynix: dương 96 khung ≤ 1,26; cùng màu đậm 1,5× = 1,46. p_tim: dương ≤ 1,14 (thật) / 1,09 (ghép); cùng màu đậm 1,5× = 1,48–1,53.
-K_HAT_MAX: dict[str, float] = {"icon_xanh_la": 1.6, "icon_lynix": 1.4, "icon_p_tim": 1.4, "icon_mat_54": 1.28, "icon_khien_107": 1.17}
+K_HAT_MAX: dict[str, float] = {"icon_xanh_la": 1.6, "icon_lynix": 1.4, "icon_p_tim": 1.4, "icon_mat_54": 1.13, "icon_khien_107": 1.17}
 # Cận trên k TỪNG KÊNH (Y, Cr, Cb).
-K_KENH_MAX: dict[str, tuple[float, float, float]] = {"icon_xanh_la": (2.0,) * 3, "icon_lynix": (2.0,) * 3, "icon_p_tim": (2.0, 1.3, 1.3), "icon_mat_54": (1.28, 1.27, 1.28), "icon_khien_107": (1.17, 1.19, 1.16)}
+K_KENH_MAX: dict[str, tuple[float, float, float]] = {"icon_xanh_la": (2.0,) * 3, "icon_lynix": (2.0,) * 3, "icon_p_tim": (2.0, 1.3, 1.3), "icon_mat_54": (1.15, 1.16, 1.17), "icon_khien_107": (1.17, 1.19, 1.16)}
+# 54 (agy R2b Q4/Q7): nền goc/v40.mp4 TRÙNG BYTE 54.mp4 (dán logo 2 lần ⇒ k ~1,25) ⇒ bỏ khỏi dương; 38 nền sạch + bootstrap thật max k_hat 1,099,
+# (Y, Cr, Cb) (1,118; 1,126; 1,144) ⇒ trần +0,03. Đo lại 08/12 scratchpad cong54rho.
+# Cận trên rho_du (phần dư không giải thích bởi k̂·mẫu) — mục có khoá này BẮT BUỘC có rho_du hữu hạn. 54: dương sạch max 0,211 (v26), bootstrap 0,153;
+# chặn dark V0.7 (0,63–0,67), hue ±25..±45 (0,25–0,41), desat S0.6 (0,28); còn lọt hue ±15 trên 1/4 nền (v25, 0,17–0,19).
+RHO_DU_MAX: dict[str, float] = {"icon_mat_54": 0.25}
 R_LOI_MIN, R_MAU_MIN = 0.25, 0.10
 # RANH MÀN KẾT (agy R1b Q1): mục có màn kết cố định DUOI_KET_GIAY giả định ranh ở n − m. Video cắt đuôi (thiếu màn kết) ⇒ logo cũ lộ ở
 # m khung cuối; màn kết dài hơn ⇒ gỡ + dán logo mới lên nền sạch. Đo k_hat gộp RANH_SO khung (bước 2) ngay TRƯỚC và ngay SAU ranh:
@@ -144,7 +149,8 @@ def dat_ranh_ket(rk: dict | None) -> bool:
 
 # Cổng PHỦ KÍN (mục `phu_kin` trong CAU_HINH, ảnh kín xoay): không có bản đồ a/aC ⇒ đo NCC (xám) của MẪU ĐÃ XOAY theo góc bảng với khung thật,
 # tìm ±NCC_DICH px quanh tư thế bảng; đạt khi NCC trung bình ≥ NCC_TB_MIN và ≥ NCC_TI_LE khung có NCC ≥ NCC_KHUNG_MIN. Ngưỡng TẠM (đo 08/12 video 75: xem plan).
-NCC_DICH, NCC_TB_MIN, NCC_KHUNG_MIN, NCC_TI_LE = 4, 0.5, 0.45, 0.75
+# NCC_TB_MIN 0,5→0,6 (agy R2b Q8): 75 không xoay (no_rotation_g0) lọt nhan + cổng 0,5 ở 0,56; dương bootstrap 12 khung min 75 0,71 / 76 0,79, 360p crf28 0,78 / 0,68.
+NCC_DICH, NCC_TB_MIN, NCC_KHUNG_MIN, NCC_TI_LE = 4, 0.6, 0.45, 0.75
 
 
 def _thong_cao(g: np.ndarray) -> np.ndarray:
@@ -226,6 +232,10 @@ def dat_noi_dung(so: dict) -> bool:
             return False
         if muc in TI_CR_Y_MIN and kk[1] < TI_CR_Y_MIN[muc] * kk[0]:
             return False
+        if muc in RHO_DU_MAX:
+            rho = so.get("rho_du")
+            if rho is None or not math.isfinite(rho) or rho > RHO_DU_MAX[muc]:
+                return False
     if muc in CAN_RANH_KET and not dat_ranh_ket(so.get("ranh_ket")):
         return False
     return not so.get("co_mau") or (so.get("r_mau") is not None and so["r_mau"] >= R_MAU_MIN)

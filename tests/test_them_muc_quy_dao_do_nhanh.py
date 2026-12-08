@@ -80,3 +80,43 @@ def test_dp_vat_gia_manh_bi_danh_dau_nghi_ngo():
     v = tm.duong_dp(_C(100, 0.8, 0.55, tat))           # vật giả 0,55 > DIEM_TAT ⇒ DP có thể nhảy sang, nhưng phải được BÁO
     gia = [i for i in range(100) if v[i, 2] == 1000]
     assert set(gia) <= set(tm.nghi_ngo(v))
+
+
+def _doan(idx):
+    """Gom chỉ số khung liền nhau thành các đoạn (đầu, cuối)."""
+    out = []
+    for i in idx:
+        if out and i == out[-1][1] + 1:
+            out[-1][1] = i
+        else:
+            out.append([i, i])
+    return out
+
+
+@pytest.mark.parametrize("s_gia", [0.38, 0.55])
+@pytest.mark.parametrize("tat", [range(50, 63), range(50, 70), range(0, 20), range(80, 100)],
+                         ids=["giua13", "giua20", "dau20", "cuoi20"])
+def test_dp_vat_gia_dai_hoac_dau_cuoi_luon_duoc_bao(s_gia, tat):
+    """agy R2b Q5c: logo vắng 13/20 khung (giữa, đầu, cuối video) + vật giả 0,38–0,55 ⇒ khung bị kéo KHÔNG được im lặng:
+    đoạn giữa nằm trọn trong nghi_ngo, và mọi đoạn bị kéo có hai biên (trừ biên video) trong nhay_lon."""
+    n = 100
+    v = tm.duong_dp(_C(n, 0.8, s_gia, set(tat)))
+    gia = [i for i in range(n) if v[i, 2] == 1000]
+    nl, ng = set(tm.nhay_lon(v)), set(tm.nghi_ngo(v))
+    for a, b in _doan(gia):
+        assert a == 0 or a in nl, (a, b)
+        assert b == n - 1 or b in nl, (a, b)
+        if a > 0 and b < n - 1:
+            assert set(range(a, b + 1)) <= ng
+    # logo thật không bao giờ bị dời khỏi đường của nó
+    assert all(not np.isfinite(v[i, 1]) or v[i, 2] == 1000 or v[i, 1] == 100 + 10 * i for i in range(n))
+
+
+def test_dp_qua_doan_tat_khong_phat_oan_logo_nhanh():
+    """Logo đi 30 px/khung (< VAN_MEM) tắt 10 khung: ra khỏi TẮT cách 330 px nhưng chỉ ~30 px/khung ⇒ không nhảy lớn, không vật giả."""
+    n, C = 60, np.zeros((60, 2, 3))
+    for i in range(n):
+        C[i, 0] = (0.22 if 20 <= i < 30 else 0.8, 50 + 30 * i, 300)
+        C[i, 1] = (0.1, 700, 1200)
+    v = tm.duong_dp(C)
+    assert tm.nhay_lon(v) == [] and not (v[:, 2] == 1200).any()

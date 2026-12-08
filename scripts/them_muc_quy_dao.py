@@ -24,8 +24,9 @@ S, H = 128, 64
 K_UNG, VAN_MEM, PHAT_NHAY, PHAT_TRAN = 8, 40.0, 60.0, 0.15   # DP: vượt VAN_MEM px/khung phạt (d−VAN_MEM)/PHAT_NHAY, trần PHAT_TRAN (cho phép nhảy cắt cảnh/đỉnh nảy, tốc độ tới ~190 px/khung)
 DIEM_CHAC, DIEM_YEU, CUA_SO = 0.5, 0.35, 40
 # Trạng thái TẮT (logo vắng/chưa hiện) trong DP: điểm sàn DIEM_TAT, vào/ra tắt phạt PHAT_TAT ⇒ khung logo vắng không bị vật thể khác điểm < DIEM_TAT
-# kéo đi (agy R1b Q5c). Vật thể giả điểm cao hơn vẫn có thể thắng ⇒ khung "nhảy đi rồi nhảy về" (đoạn ≤ DOAN_NGHI khung) bị ĐÁNH DẤU nghi_ngo để soi mắt.
-DIEM_TAT, PHAT_TAT, DOAN_NGHI = 0.35, 0.05, 12
+# kéo đi (agy R1b Q5c). Vật thể giả điểm cao hơn vẫn có thể thắng ⇒ khung "nhảy đi rồi nhảy về" (đoạn ≤ DOAN_NGHI khung, ~2 s) bị ĐÁNH DẤU nghi_ngo,
+# và MỌI cú nhảy vượt VAN_MEM·Δkhung giữa 2 khung bật liền nhau (kể cả vật giả đầu/cuối video, không quay về) vào nhay_lon (agy R2b Q5c) để soi mắt.
+DIEM_TAT, PHAT_TAT, DOAN_NGHI = 0.35, 0.05, 60
 
 
 def kenh(f):
@@ -85,17 +86,18 @@ def duong_dp(C):
     Thêm trạng thái TẮT (cột K, điểm DIEM_TAT): khung chọn TẮT trả (0, NaN, NaN). Tắt→bật: phạt nhảy tính từ vị trí bật CUỐI trước đó."""
     n, K = C.shape[:2]
     cost, bp = np.zeros((n, K + 1)), np.zeros((n, K + 1), int)
-    cuoi = np.full((n, K + 1, 2), np.nan)          # vị trí bật cuối cùng trên đường tốt nhất tới (i, trạng thái)
+    cuoi = np.full((n, K + 1, 3), np.nan)          # (x, y, khung) bật cuối cùng trên đường tốt nhất tới (i, trạng thái)
     cost[0, :K], cost[0, K] = -C[0, :, 0], -DIEM_TAT + PHAT_TAT
-    cuoi[0, :K] = C[0, :, 1:]
+    cuoi[0, :K, :2], cuoi[0, :K, 2] = C[0, :, 1:], 0
     for i in range(1, n):
-        q = cuoi[i - 1]                            # (K+1, 2): vị trí bật cuối của mỗi trạng thái trước
+        q = cuoi[i - 1]                            # (K+1, 3): vị trí + khung bật cuối của mỗi trạng thái trước
         d = np.hypot(C[i, :, None, 1] - q[None, :, 0], C[i, :, None, 2] - q[None, :, 1])
-        ph = np.where(np.isfinite(d), np.minimum(np.maximum(d - VAN_MEM, 0) / PHAT_NHAY, PHAT_TRAN), 0.0)
+        d = d - VAN_MEM * (i - q[None, :, 2])      # vận tốc mềm × số khung trôi qua (qua đoạn TẮT logo vẫn đi bình thường: không phạt oan)
+        ph = np.where(np.isfinite(d), np.minimum(np.maximum(d, 0) / PHAT_NHAY, PHAT_TRAN), 0.0)
         ph[:, K] += PHAT_TAT                       # ra khỏi TẮT
         t = cost[i - 1][None, :] + ph
         bp[i, :K], cost[i, :K] = t.argmin(1), t.min(1) - C[i, :, 0]
-        cuoi[i, :K] = C[i, :, 1:]
+        cuoi[i, :K, :2], cuoi[i, :K, 2] = C[i, :, 1:], i
         tt = cost[i - 1] + np.r_[np.full(K, PHAT_TAT), 0.0]   # vào TẮT / ở lại TẮT
         bp[i, K] = int(tt.argmin()); cost[i, K] = tt.min() - DIEM_TAT
         cuoi[i, K] = cuoi[i - 1, bp[i, K]]
@@ -120,6 +122,17 @@ def nghi_ngo(vet):
             if d_ve <= min(VAN_MEM * (b[e] - b[j - 1]), 0.5 * d_di):
                 out += [int(v) for v in b[j:e]]
                 break
+    return sorted(set(out))
+
+
+def nhay_lon(vet):
+    """Hai đầu mọi cú nhảy giữa 2 khung bật liền nhau (bỏ qua khung TẮT) xa hơn VAN_MEM·số khung trôi qua: bắt cả vật giả dài,
+    vật giả đầu/cuối video (không có cú quay về). Nhảy thật (76 f86, cắt cảnh) cũng vào đây ⇒ chỉ báo để soi mắt, không đổi bảng."""
+    b = np.flatnonzero(np.isfinite(vet[:, 1]))
+    out = []
+    for j in range(1, len(b)):
+        if np.hypot(*(vet[b[j], 1:] - vet[b[j - 1], 1:])) > VAN_MEM * (b[j] - b[j - 1]):
+            out += [int(b[j - 1]), int(b[j])]
     return sorted(set(out))
 
 
@@ -173,6 +186,7 @@ def do_duong(videos_khung, T):
             x[i], y[i] = gx[i], gy[i]
     km = [np.c_[sc, x, y]]
     do_duong.nghi_ngo = nghi_ngo(vet)   # báo cáo (không đổi bảng)
+    do_duong.nhay_lon = nhay_lon(vet)
     do_duong.tat = [int(i) for i in np.flatnonzero(~np.isfinite(vet[:, 1]) & (nguon == 0))]   # DP chọn TẮT và cửa sổ cũng không thấy ⇒ có thể logo vắng (đặt k_dau = 0)
     return km, np.c_[x, y], nguon
 
@@ -243,7 +257,7 @@ def main():
     cv2.imwrite(str(ra / f"logo_{ar.muc}.png"), np.hstack([cv2.resize(np.dstack([am * 255] * 3).clip(0, 255).astype(np.uint8), None, fx=3, fy=3, interpolation=0),
                                                          cv2.resize(C.clip(0, 255).astype(np.uint8), None, fx=3, fy=3, interpolation=0)]))
     bc = {"muc": ar.muc, "so_video": len(vk), "so_khung": len(bang), "fps": fps, "chac": int((nguon == 2).sum()), "cua_so": int((nguon == 1).sum()),
-          "noi_suy": [int(i) for i in np.nonzero(nguon == 0)[0]], "nghi_ngo": getattr(do_duong, "nghi_ngo", []), "tat": getattr(do_duong, "tat", []), "dich_tam": [round(float(v), 1) for v in dich], "khung_uoc_logo": nk,
+          "noi_suy": [int(i) for i in np.nonzero(nguon == 0)[0]], "nghi_ngo": getattr(do_duong, "nghi_ngo", []), "nhay_lon": getattr(do_duong, "nhay_lon", []), "tat": getattr(do_duong, "tat", []), "dich_tam": [round(float(v), 1) for v in dich], "khung_uoc_logo": nk,
           "logo_rong_cao": [int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1)] if len(xs) else None,
           "a_p50_p90_max": [round(float(v), 3) for v in np.percentile(am[am > 0.05], [50, 90, 100])] if (am > 0.05).any() else None,
           "x_min_max": [round(float(bang[:, 0].min()), 1), round(float(bang[:, 0].max()), 1)],

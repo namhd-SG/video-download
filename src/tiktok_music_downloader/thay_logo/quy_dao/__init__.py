@@ -46,9 +46,10 @@ CAU_HINH: dict[str, dict] = {
     # mục đo bằng scripts/them_muc_quy_dao.py (1 video): canh_moi = canh_phu(cạnh khối logo đo được), mặt nạ vuông như icon_p_tim.
     # 54: khung 0 CHƯA có logo, khung 1 hiện ~50% (soi mắt 08/12, agy R1b) ⇒ k_dau (gỡ k=1 lên khung chưa có logo = cháy âm bản).
     # 107: 57% khung tâm cách mép < 50 px ⇒ canh_mep 56 (ô kiểm ~ cạnh logo 45 px + lề) để bước căn không tắt (agy R1b Q4).
-    **{m: dict(loai="mo", canh_moi=c, duc=0.3, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",),
-               can=dict(mat_na="vuong", R=4, canh_mep=mep, dg=0.0, diem_min=0.3, dich_max=5.0), **them)
-       for m, c, mep, them in (("icon_mat_54", 128, 100, dict(k_dau={0: 0.0, 1: 0.5, 2: 1.0}, k_dau_fps=30.0)),
+    # 54: alpha lõi ~0,75 (cao nhất thư viện) ⇒ gỡ khuếch đại sai số nén 1/(1−a) ≈ 4× ⇒ viền cầu vồng nét mặt cũ xuyên qua suốt video ⇒ sm=2 (agy R2b Phụ, soi mắt).
+    **{m: {**dict(loai="mo", canh_moi=c, duc=0.3, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",),
+                  can=dict(mat_na="vuong", R=4, canh_mep=mep, dg=0.0, diem_min=0.3, dich_max=5.0)), **them}
+       for m, c, mep, them in (("icon_mat_54", 128, 100, dict(k_dau={0: 0.0, 1: 0.5, 2: 1.0}, k_dau_fps=30.0, sm=2.0)),
                                ("icon_khien_107", 62, 56, {}))},
     # PHỦ KÍN (`phu_kin`): logo cũ là ẢNH VUÔNG KÍN đang XOAY (icon_75, ~57 px, đường chéo ~82) ⇒ mô hình J = aC + (1−a)·nền không gỡ được ⇒ KHÔNG gỡ, dán logo mới ĐỤC (duc=1)
     # ô thẳng tâm theo bảng: vùng đục 0,826·canh_moi (đo alpha ≥ 250) ≥ đường chéo + lề ⇒ 112 → 92,5 px phủ đĩa bán kính 41 với lề ~5 px. Không có `can` (không căn/gỡ).

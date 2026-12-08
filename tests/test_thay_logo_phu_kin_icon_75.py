@@ -72,6 +72,6 @@ def test_thay_khung_dan_duc_phu_kin_logo_cu():
 def test_cong_phu_kin():
     g = dict(phu_kin=True, n_khung=12, muc_do=M)
     assert knd.dat_noi_dung({**g, "ncc_tb": 0.83, "ti_le_khung": 1.0})   # đo thật video 75
-    for tb, tl in ((0.15, 0.083), (0.49, 1.0), (0.83, 0.5), (None, None), (float("nan"), 1.0)):  # 107/54/76 lệch ≤ 0,15
+    for tb, tl in ((0.15, 0.083), (0.49, 1.0), (0.56, 1.0), (0.83, 0.5), (None, None), (float("nan"), 1.0)):  # 107/54/76 lệch ≤ 0,15
         assert not knd.dat_noi_dung({**g, "ncc_tb": tb, "ti_le_khung": tl}), (tb, tl)
     assert not knd.dat_noi_dung({**g, "n_khung": 3, "ncc_tb": 0.9, "ti_le_khung": 1.0})
