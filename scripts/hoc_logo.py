@@ -14,6 +14,8 @@ chạy lại với --chon <số hàng đúng logo> (không cần khoanh hộp).
    Ứng viên đầu tiên qua cổng với % chắc ≥ GOI_Y_DAT ⇒ dừng.
 3. Ứng viên tốt nhất (qua cổng trước, rồi % chắc) ⇒ dung_va_ghi (dời tâm, ước logo, ghi pose json + npz như them_muc_quy_dao).
 4. bao_cao.json → "hoc_logo": loai bay/dung, ty_nghi, qua_cong, goi_y dat / can_duyet / can_dev, các ứng viên đã thử.
+5. <ra>/goi/ (scripts/hoc_logo_goi.py): pose + thư viện nhận + manifest + bản đồ render, bố cục tai_nguyen/quy_dao ⇒ chép là có mục mới
+   (kho logo dạng dữ liệu, không sửa code); manifest kiểm bằng kho_muc.doc_manifest ngay khi ghi.
    Không qua cổng ⇒ can_dev (logo xoay/biến dạng như 75: mẫu cố định không bám được — chưa tự học).
 """
 from __future__ import annotations
@@ -29,6 +31,7 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import hoc_logo_anh_chon as AC  # noqa: E402
 import hoc_logo_do_hop as DH  # noqa: E402
+import hoc_logo_goi as GOI  # noqa: E402
 import them_muc_quy_dao as TM  # noqa: E402
 
 KHO = (720, 1280)
@@ -136,6 +139,10 @@ def hoc(muc, ra, videos, top=5, chon=None):
                       "qua_cong": tot["qua_cong"], "goi_y": goi_y(tot["qua_cong"], tot["ty_chac"]), "ung_vien": da_thu}
     if chon is not None:
         bc["hoc_logo"].update(nguoi_chon=chon, ung_vien=goc, goi_y="dat" if bc["hoc_logo"]["goi_y"] == "dat" else "can_duyet")
+    goi = GOI.ghi_goi(muc, ra, bc)
+    from tiktok_music_downloader.thay_logo.quy_dao.kho_muc import doc_manifest   # kiểm gói bằng ĐÚNG bộ đọc prod: sai ⇒ lỗi ngay ở máy dev
+    doc_manifest(goi / "muc" / f"{muc}.json", goi)
+    bc["hoc_logo"]["goi"] = str(goi)
     json.dump(bc, open(Path(ra) / "bao_cao.json", "w"), ensure_ascii=False, indent=1)
     return bc
 

@@ -1,6 +1,7 @@
 """scripts/hoc_logo.py + hoc_logo_do_hop.py (B1, 08/12): tự dò hộp logo bay không người khoanh.
 Bản 1 (chỉ NCC lặp ở khung xa) bắt nhầm vân cảnh ⇒ bản 2 đòi logo chuyển động KHÁC nền quanh nó."""
 import importlib.util
+import json
 import sys
 from pathlib import Path
 
@@ -103,3 +104,32 @@ def test_ghi_anh_chon_moi_ung_vien_mot_hang(tmp_path):
     AC.ghi_anh_chon(tmp_path / "uv.jpg", kh, thu, [vet, None])        # hàng 2: mẫu không bắt được ⇒ ô đen
     im = cv2.imread(str(tmp_path / "uv.jpg"))
     assert im.shape == (2 * AC.O, 220 + 4 * AC.O, 3)
+
+
+def _bc(a_tb, goi_y="dat"):
+    return {"so_video": 1, "so_khung": 90, "fps": (30.0,), "logo_rong_cao": [44, 45], "a_p50_p90_max": [a_tb, a_tb, a_tb],
+            "hoc_logo": {"goi_y": goi_y, "ty_chac": 1.0, "ty_nghi": 0.1}}
+
+
+@pytest.mark.parametrize("a_tb,loai", [(0.5, "mo"), (0.97, "kin")])
+def test_ghi_goi_qua_bo_doc_kho_logo_prod(tmp_path, a_tb, loai):
+    """Gói <ra>/goi/ phải đọc được bằng ĐÚNG kho_muc.doc_manifest của prod (mục mờ có render, mục đục phủ kín không)."""
+    from tiktok_music_downloader.thay_logo.quy_dao.kho_muc import doc_manifest
+    GOI = _nap("hoc_logo_goi")
+    muc = "thu_hoc_logo"
+    a = np.zeros((128, 128, 3), np.float32); a[40:88, 40:88] = a_tb
+    np.savez(tmp_path / f"logo_{muc}.npz", a=a, aC=a * 200, vung=np.ones((128, 128), np.uint8))
+    (tmp_path / f"{muc}_pose.json").write_text('{"T": [0, 1], "diem": [[1, 2], [3, 4]], "nb": 900}')
+    goi = GOI.ghi_goi(muc, tmp_path, _bc(a_tb))
+    doc_manifest(goi / "muc" / f"{muc}.json", goi)
+    m = json.loads((goi / "muc" / f"{muc}.json").read_text())
+    assert m["cau_hinh"]["loai"] == loai and m["co_render"] is (loai == "mo")
+    assert (goi / "render" / f"bd_{muc}.npz").exists() is (loai == "mo")
+    lib = np.load(goi / f"logo_{muc}.npz")
+    assert lib["L0"].shape == lib["a"].shape == (128, 128) and str(lib["logo"]) == muc
+
+
+def test_ghi_goi_chi_bat_khi_dat(tmp_path):
+    GOI = _nap("hoc_logo_goi")
+    assert GOI.manifest("m", _bc(0.5, "dat"), "x")["bat_cho_phep"] is True
+    assert GOI.manifest("m", _bc(0.5, "can_duyet"), "x")["bat_cho_phep"] is False
