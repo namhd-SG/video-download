@@ -382,3 +382,70 @@ def test_xu_ly_bat_v2_cho_nguoi_chi_render_khi_chu_phu_moi_box(monkeypatch, tmp_
     if not phu:
         r = conn.execute("SELECT ch_quyet_dinh, ch_ly_do FROM tl_video WHERE id=?", (kq["video_log_id"],)).fetchone()
         assert tuple(r) == ("v2", "con_box_ngoai_vung_chu")
+
+
+@pytest.mark.parametrize("vet_cu, mien_tay", [(["vet_luot_truoc"], False), (None, True)])
+def test_xu_ly_bat_luot_lam_lai_van_che_chu(monkeypatch, tmp_path, vet_cu, mien_tay):
+    """Review #3: lượt làm lại (vet cũ / box tay) render lại từ gốc ⇒ nhánh chữ phải chạy lại, không thì Learna lộ lại."""
+    from tiktok_music_downloader.thay_logo import xu_ly_video
+    from tiktok_music_downloader.thay_logo.duong_ong import KetQuaVet, KetQuaVideo
+    ff, clip, p = _clip_xu_ly(tmp_path)
+    monkeypatch.delenv("THAY_LOGO_QUY_DAO", raising=False)
+    monkeypatch.setenv(chu_mo.TEN_CO, "bat")
+    monkeypatch.setattr(xu_ly_video, "chay_loi", lambda *a, **k: KetQuaVideo(vet=[KetQuaVet("cho_nguoi", 5, ly_do="x")], so_box=5, so_cum=1))
+    boxes = clip.box_moi(khung=(5, 12, 20, 28, 35))
+    goi = []
+    monkeypatch.setattr(xu_ly_video, "chu_bat", _chu_tot(goi, {b.khung: [{"x": b.x - 2, "y": b.y - 2, "w": b.w + 4, "h": b.h + 4}] for b in boxes}))
+    ra = tmp_path / "ra.mp4"
+    kq = xu_ly_video.xu_ly(str(p), boxes, str(ra), nhat_ky.mo(tmp_path / "log.db"), tmp_path / "f", nguon_video="drive:x", ffmpeg=ff,
+                           vet_cu=vet_cu, mien_tay=mien_tay)
+    assert goi == [None] and kq["trang_thai"] == "render" and ra.read_bytes() == b"che"
+
+
+def test_xu_ly_bat_giay_xu_ly_khong_tinh_nhanh_chu(monkeypatch, tmp_path):
+    """Review #4: giay_xu_ly giữ nghĩa v2 (+ ảnh trước/sau như 9cbd00e); giây nhánh chữ chỉ nằm ở ch_giay*, còn ket_thuc là giờ thật."""
+    import time as _t
+    from tiktok_music_downloader.thay_logo import xu_ly_video
+    ff, clip, p = _clip_xu_ly(tmp_path)
+    monkeypatch.delenv("THAY_LOGO_QUY_DAO", raising=False)
+    monkeypatch.setenv(chu_mo.TEN_CO, "bat")
+    tot = _chu_tot([], {3: [{"x": 1, "y": 2, "w": 3, "h": 4}]})
+    monkeypatch.setattr(xu_ly_video, "chu_bat", lambda *a, **k: (_t.sleep(1.0), tot(*a, **k))[1])
+    conn = nhat_ky.mo(tmp_path / "log.db")
+    kq = xu_ly_video.xu_ly(str(p), clip.box_moi(khung=(5, 12, 20, 28, 35)), str(tmp_path / "ra.mp4"), conn, tmp_path / "f",
+                           nguon_video="drive:x", ffmpeg=ff)
+    bd, kt, gx = conn.execute("SELECT bat_dau, ket_thuc, giay_xu_ly FROM tl_video WHERE id=?", (kq["video_log_id"],)).fetchone()
+    assert (kt - bd) - gx >= 0.9
+
+
+def test_con_lai_chu_khong_vuot_tran_job():
+    """Review #6: worker giết tiến trình con ở max(600, 10 × giây video) ⇒ ngân sách chữ không được vượt phần trần còn lại."""
+    from tiktok_music_downloader.thay_logo.xu_ly_video import BIEN_TRAN_JOB_GIAY, _con_lai_chu
+    assert _con_lai_chu(50.0, 0.0, 0.0) == 480.0                                       # min(0,8·600, 600 − 90 − 0)
+    assert _con_lai_chu(50.0, 0.0, 340.0) == 600.0 - BIEN_TRAN_JOB_GIAY - 340.0          # v2 340 s ⇒ chữ chỉ còn 170 s
+    assert _con_lai_chu(50.0, 0.0, 600.0) <= 0                                           # hết trần ⇒ rơi v2
+    assert _con_lai_chu(200.0, 10.0, 100.0) == 590.0                                     # video dài: trần 2000 s, chặn ở 600 − đã qua
+
+
+class _OngVoSom(_OngGia):
+    """ffmpeg đóng stdin sau `k` khung nhưng thoát rc=0."""
+
+    def __init__(self, k):
+        super().__init__()
+        self.k = k
+
+    def write(self, b):
+        if len(self.khung) >= self.k:
+            raise BrokenPipeError
+        super().write(b)
+
+
+def test_render_chu_ffmpeg_dong_ong_som_rc0_khong_giao_file_cut(monkeypatch, clip, tmp_path):
+    """Review #9: ffmpeg rc=0 mà ống vỡ giữa chừng ⇒ không giao file cụt."""
+    monkeypatch.setattr(render_chu.render, "mo_ong_ffmpeg", lambda *a, **k: _OngVoSom(5))
+    ra = tmp_path / "x.mp4"
+    ra.write_bytes(b"cut")
+    vt = np.array([[*_vi_tri(t), 1.0, 0] for t in range(N)])
+    with pytest.raises(RuntimeError, match="đóng ống sớm ở khung 5"):
+        render_chu.render_chu(clip, str(ra), "ffmpeg", vt, np.ones(N), mo_hinh.nap("go"))
+    assert not ra.exists()

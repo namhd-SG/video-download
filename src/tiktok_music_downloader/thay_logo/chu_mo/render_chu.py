@@ -3,6 +3,8 @@
 quá ngân sách / lỗi ⇒ xoá file dở rồi ném lỗi."""
 from __future__ import annotations
 
+from pathlib import Path
+
 import cv2
 import numpy as np
 
@@ -31,6 +33,7 @@ def render_chu(video: str, dau_ra: str, ffmpeg: str, vt: np.ndarray, KK: np.ndar
         logos: dict[int, Logo] = {}
         proc = render.mo_ong_ffmpeg(ffmpeg, video, dau_ra, W, H, fps, luong, CRF)
         n, go, de, giu, hong, khung_chu = 0, 0, 0, 0, True, {}
+        vo_ong = False   # ffmpeg đóng stdin trước khi hết khung nguồn
         try:
             while True:
                 if n % CHU_KY_KIEM == 0 and dong_ho:
@@ -56,11 +59,15 @@ def render_chu(video: str, dau_ra: str, ffmpeg: str, vt: np.ndarray, KK: np.ndar
                 try:
                     proc.stdin.write(o.tobytes())
                 except BrokenPipeError:   # ffmpeg chết sớm ⇒ lỗi thật lấy từ rc + stderr ở `_don`
+                    vo_ong = True
                     break
                 n += 1
             hong = False
         finally:
-            _don(proc, dau_ra, hong)
+            loi = _don(proc, dau_ra, hong)
+        if vo_ong:   # rc=0 mà chưa nhận hết khung (review 08/12 #9) ⇒ file cụt: xoá, ném để nhánh gọi rơi v2
+            Path(dau_ra).unlink(missing_ok=True)
+            raise RuntimeError(f"ffmpeg đóng ống sớm ở khung {n} (rc=0): {loi[-300:]}")
     finally:
         cap.release()
     if n == 0:
