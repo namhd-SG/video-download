@@ -3,7 +3,7 @@
 
   python scripts/dong_goi_quy_dao_render.py [--kho /Volumes/DevSSD/offload/thay-logo-ref-261130] [--ra <thư mục render>]
 
-Ra: bd_<mục>.npz cho ĐÚNG 6 mục (ho1, icon_A3, icon_A67, icon_A67_B3, icon_xanh_la, icon_lynix; KHÔNG A4, KHÔNG learna) khoá a, aC (float32 [S,S,3], savez_compressed — không
+Ra: bd_<mục>.npz cho ĐÚNG 7 mục (ho1, icon_A3, icon_A67, icon_A67_B3, icon_xanh_la, icon_lynix, icon_p_tim; KHÔNG A4, KHÔNG learna) khoá a, aC (float32 [S,S,3], savez_compressed — không
 uint8/float16 vì aC/max(a,1e-3) khuếch đại sai số lượng tử ở mép a≈0,05–0,2) + muc, logo, nguon, sha; LOGO_vuong.png; k_ho1.json; MANIFEST.json.
 `aC` PHẢI lấy từ npz nguồn (có màu, có giá trị âm nhỏ); L0 của thư viện R1 không đủ thay.
 """
@@ -28,6 +28,8 @@ NGUON = {  # mục -> npz nguồn (tương đối kho)
     "icon_xanh_la": "icon-xanh-la-261207/do/logo_xl_tat.npz",
     # icon Lynix đỏ (61/100/81, 07/12): lynix-do-261207/do/uoc_logo_lynix.py (CANH=84) theo đường dội tường
     "icon_lynix": "lynix-do-261207/do/logo_lynix.npz",
+    # chữ P tím (82/83, 08/12): p-tim-261208/do/uoc_logo_p.py (CANH=96, DY=14) theo bảng đường bay thô bang_p.npy
+    "icon_p_tim": "p-tim-261208/do/logo_p_tim.npz",
 }
 SAO_CHEP = {"LOGO_vuong.png": "logo-moi/LOGO_vuong.png", "k_ho1.json": "ho1/k_ho1.json"}
 

@@ -20,10 +20,10 @@ THU_MUC = Path(__file__).resolve().parent.parent / "tai_nguyen" / "quy_dao"
 KHUNG_GOC = (720, 1280)  # (rộng, cao) hệ toạ độ mọi bảng quỹ đạo
 
 # Quỹ đạo là bảng ĐO THÔ theo số khung (không tuần hoàn): không co giãn, không nhịp đều theo cung.
-BANG_THO = frozenset({"ho1", "icon_xanh_la", "icon_lynix"})
+BANG_THO = frozenset({"ho1", "icon_xanh_la", "icon_lynix", "icon_p_tim"})
 # Bảng thô mà NGOÀI miền đo (NaN đuôi / quá T[-1]) = KHÔNG BIẾT đường bay (khác ho1: NaN = logo tắt thật).
 # Video có khung rơi ngoài miền ⇒ `tu_the_khung` ném ValueError ⇒ cổng nội dung không đạt + render rơi v2 (agy R1b 07/12 Q1).
-BANG_DUOI_KHONG_RO = frozenset({"icon_xanh_la", "icon_lynix"})
+BANG_DUOI_KHONG_RO = frozenset({"icon_xanh_la", "icon_lynix", "icon_p_tim"})
 # Màn kết KHÔNG logo ở cuối mọi video của quỹ đạo (giây): các khung đó KHÔNG gỡ (gỡ trên nền sạch = để lại vết) ⇒ tư thế NaN,
 # và không tính vào miền đo khi kiểm BANG_DUOI_KHONG_RO. Lynix: 150 khung cuối (5 s, 30 fps) ở cả 61/100/81 (đo 07/12).
 DUOI_KET_GIAY: dict[str, float] = {"icon_lynix": 5.0}
@@ -54,15 +54,26 @@ def ho1() -> np.ndarray:
     return t
 
 
-def icon_xanh_la() -> np.ndarray:
-    """icon vuông xanh lá mờ (74/90/91): đường gấp khúc qua góc hộp tâm theo SỐ KHUNG từ 0 (bảng thô như ho1: không tuần hoàn);
-    khung > T[-1] không biết = NaN. Độ dài bảng `nb` = số pha dò. Không xoay (góc 0)."""
-    d = _doc_json("icon_xanh_la_pose.json")
+def _gap_khuc(ten: str) -> np.ndarray:
+    """Bảng thô (nb, 3) từ json {T, diem, nb}: nội suy tuyến tính theo SỐ KHUNG giữa các mốc; khung > T[-1] không biết = NaN; góc 0."""
+    d = _doc_json(ten)
     t, p = np.array(d["T"], float), np.array(d["diem"], float)
     k = np.arange(int(d["nb"]), dtype=float)
     out = np.c_[np.interp(k, t, p[:, 0]), np.interp(k, t, p[:, 1]), np.zeros(len(k))]
     out[k > t[-1]] = np.nan
     return out
+
+
+def icon_xanh_la() -> np.ndarray:
+    """icon vuông xanh lá mờ (74/90/91): đường gấp khúc qua góc hộp tâm theo SỐ KHUNG từ 0 (bảng thô như ho1: không tuần hoàn);
+    khung > T[-1] không biết = NaN. Độ dài bảng `nb` = số pha dò. Không xoay (góc 0)."""
+    return _gap_khuc("icon_xanh_la_pose.json")
+
+
+def icon_p_tim() -> np.ndarray:
+    """chữ P tím (82/83): dội tường kiểu DVD nhảy BẬC không đều ⇒ lưu ĐO THÔ từng khung 0..293 (mốc = mọi khung), cùng pha ở 82/83.
+    Khung > 293 không biết = NaN (video dài hơn ⇒ BANG_DUOI_KHONG_RO từ chối). Không xoay."""
+    return _gap_khuc("icon_p_tim_pose.json")
 
 
 def _tam_giac(p0: float, v: float, lo: float, hi: float, t: np.ndarray) -> np.ndarray:
@@ -172,6 +183,7 @@ DANH_SACH: tuple[QuyDao, ...] = (
     QuyDao("ho1", ho1, ("ho1",), 25.0),
     QuyDao("icon_xanh_la", icon_xanh_la, ("icon_xanh_la",), 30.0),
     QuyDao("icon_lynix", icon_lynix, ("icon_lynix",), 30.0),
+    QuyDao("icon_p_tim", icon_p_tim, ("icon_p_tim",), 30.0),
     QuyDao("elip_5s", elip_5s, ("icon_A3", "icon_A67", "icon_A67_B3", "ho2"), 30.0, (("deuu", elip_5s_deu_tham_so),)),
     QuyDao("elip_a4", elip_a4, ("icon_A4",), 30.0),
     QuyDao("lissajous_a1", lissajous_a1, ("cam_A1",), 30.0),

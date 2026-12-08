@@ -61,6 +61,17 @@
     3
    ]
   },
+  "bd_icon_p_tim.npz": {
+   "nguon": "p-tim-261208/do/logo_p_tim.npz",
+   "nguon_sha256": "7d786bdd497941e3e9f1a5eeb40c788c8896e3912890f0196b61479f0033c97b",
+   "noi_dung_sha": "ff6a0a7e5904bab27270bc2a9541212e9ce68b1fa7111647b3f1f73d91355a3c",
+   "sha256": "955109b7a9d58ae17d0782085392a217661fe8deae8bf1b355d526c11272168e",
+   "shape": [
+    128,
+    128,
+    3
+   ]
+  },
   "bd_icon_xanh_la.npz": {
    "nguon": "icon-xanh-la-261207/do/logo_xl_tat.npz",
    "nguon_sha256": "def8e5b954339b2c659149f7d5b123b4e2b41944d2726a0e2844e286bbc06e75",

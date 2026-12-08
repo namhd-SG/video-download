@@ -20,7 +20,7 @@ TEN_CO = "THAY_LOGO_QUY_DAO"
 Z_NGUONG, MAX_NGUONG = 16.0, 0.10
 # allowlist v2 (USER-CHỐT 04/12 11:2x: đợt đầu = logo đã đạt test + A4): icon_A4/elip_a4 vào để `bong` đếm `khop` cho ROI-2.
 # Khi có chế độ thay thật, A4 PHẢI thay đủ cả logo góc + nhãn đáy (đa logo) mới được bật. ho2 đục chờ nhánh Telea riêng.
-ALLOWLIST = frozenset({"ho1", "icon_A3", "icon_A67", "icon_A4", "icon_xanh_la", "icon_lynix"})
+ALLOWLIST = frozenset({"ho1", "icon_A3", "icon_A67", "icon_A4", "icon_xanh_la", "icon_lynix", "icon_p_tim"})
 QUY_DAO_LOAI: frozenset[str] = frozenset()
 DUNG_SAI_TI_LE, CANH_NGAN_TOI_THIEU = 0.02, 360
 FPS_TOI_THIEU, FPS_TOI_DA = 15.0, 61.0
@@ -40,6 +40,9 @@ CAU_HINH: dict[str, dict] = {
     # icon Lynix đỏ (61/100/81): ô ~72 px không xoay ⇒ canh_moi = canh_phu(72) = 97; 5 s cuối là màn kết không icon (thu_vien.DUOI_KET_GIAY).
     "icon_lynix": dict(loai="mo", canh_moi=97, duc=0.3, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",),
                        can=dict(mat_na="vuong", R=4, canh_mep=100, dg=0.0, diem_min=0.3, dich_max=5.0)),
+    # chữ P tím (82/83): 64×82 px không xoay ⇒ canh_moi = canh_phu(82) = 109 (vùng đục 0,811·109 ≈ 88 phủ hết), cả video có logo (không màn kết).
+    "icon_p_tim": dict(loai="mo", canh_moi=109, duc=0.3, goc_bu=0.0, sm=0.0, cho_phep_bat=True, can_du_logo=("logo",),
+                       can=dict(mat_na="vuong", R=4, canh_mep=100, dg=0.0, diem_min=0.3, dich_max=5.0)),
     # B3: logo cũ HIỆN DẦN ở ~10 khung đầu (k ước từng khung trên video dev B3, v7 `cong_B3_thu_vien.json:k_hien_dan`, fps 30; khung 0–1 chưa hiện ⇒ k=0 ⇒ không thay).
     # Chỉ 1 video dev ⇒ nợ: soi mắt ở R3 xem các ca B3 khác có cùng nhịp hiện dần không.
     "icon_A67_B3": dict(loai="mo", canh_moi=82, duc=0.3, goc_bu=45.0, sm=1.0, cho_phep_bat=True, can_du_logo=("logo",), can=_CAN_ICON,
@@ -51,7 +54,7 @@ TRANG_THAI = ("khop", "khong_khop", "ngoai_pham_vi_kho", "ngoai_pham_vi_fps", "n
 TEN_CO_CHAN = "THAY_LOGO_CHAN_NOI_DUNG"
 # Mục CHẶN LUÔN khi cổng không đạt, bất kể cờ: mục mới chưa qua bong, cổng lỗi = hỏng hình thấy được (lộ logo cũ ở màn kết / đè lên
 # màn kết sạch — agy R1b Q1/Q2). Không đạt ⇒ `lech_noi_dung` ⇒ rơi v2 (an toàn).
-MUC_CHAN_LUON: frozenset[str] = frozenset({"icon_lynix"})
+MUC_CHAN_LUON: frozenset[str] = frozenset({"icon_lynix", "icon_p_tim"})
 
 
 def che_do() -> str:

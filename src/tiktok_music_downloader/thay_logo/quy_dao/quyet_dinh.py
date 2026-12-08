@@ -14,7 +14,7 @@ from __future__ import annotations
 from typing import NamedTuple
 
 # Logo bật render quỹ đạo (khoá theo `logo`). P0 chưa có render nên chưa dùng thật; icon_A4 KHÔNG BAO GIỜ ở đây (ĐK ĐP-40).
-BAT_CHO_PHEP: frozenset[str] = frozenset({"ho1", "icon_A3", "icon_A67", "icon_xanh_la", "icon_lynix"})
+BAT_CHO_PHEP: frozenset[str] = frozenset({"ho1", "icon_A3", "icon_A67", "icon_xanh_la", "icon_lynix", "icon_p_tim"})
 # A4 phải thay đủ 3 vùng mới coi là xong; cổng kiểm `da_thay ⊇ CAN_DU_LOGO_A4`, độc lập allowlist nhận.
 CAN_DU_LOGO_A4: tuple[str, ...] = ("icon_bay", "icon_goc", "nhan_day")
 TRANG_THAI_DA_NHAN = frozenset({"khop", "ngoai_allowlist"})
