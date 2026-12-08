@@ -102,8 +102,21 @@ def test_logo_mo_troi_qua_doan_kho_duoc_bam_lai_hai_chieu():
 def test_dot_bien_tat_bam_hai_chieu_thi_doan_mo_lo(monkeypatch):
     monkeypatch.setattr(qua_chu_mod, "GAP_MAX", -1)  # kiểm RIÊNG lớp cổng: tắt che qua chữ (có test riêng ở test_thay_logo_qua_chu.py)
     monkeypatch.setattr(duong_ong, "bam_lai_doan_mat", lambda nguon, det, mau: (det, {}))
+    monkeypatch.setattr(cong, "de_khi_biet_cho", lambda track: 0)  # kiểm RIÊNG lớp bám hai chiều: tắt đè khung kẹp (08/12)
     v = _vet(_clip_mo(), khung=(5, 15, 75))
     assert not MO & {e["frame"] for e in v.khung_render}
+
+
+def test_tat_bam_hai_chieu_van_che_doan_mo_nho_de_khung_kep(monkeypatch):
+    """User chốt 08/12 ("che được là chính"): bám hai chiều tắt, đoạn mờ bị kiểm hình chặn vẫn KẸP giữa hai neo sạch
+    ⇒ de_khi_biet_cho đè lại đúng chỗ (logo trôi đều ⇒ nội suy trúng)."""
+    monkeypatch.setattr(qua_chu_mod, "GAP_MAX", -1)
+    monkeypatch.setattr(duong_ong, "bam_lai_doan_mat", lambda nguon, det, mau: (det, {}))
+    clip = _clip_mo()
+    v = _vet(clip, khung=(5, 15, 75))
+    ren = {e["frame"]: e for e in v.khung_render}
+    assert MO <= set(ren)
+    assert max(abs(ren[i]["x"] - clip.hop_that[i][0]) + abs(ren[i]["y"] - clip.hop_that[i][1]) for i in MO) <= 8
 
 
 def test_go_chan_le_khong_go_doan_ngan_canh_khung_kiem_hinh_bac():
