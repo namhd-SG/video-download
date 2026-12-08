@@ -17,6 +17,7 @@ import cv2
 import numpy as np
 
 from . import chu_mo, nhat_ky, quy_dao, render
+from .chu_mo.bat import chay_bat as chu_bat
 from .quy_dao.anh_thu import anh_thu
 from .quy_dao.quyet_dinh import quyet_dinh_bat
 from .box_moi import BoxMoi
@@ -148,6 +149,12 @@ def _con_lai_qd(giay_video: float, da_qua: float) -> float:
     return min(0.6 * max(600.0, 10.0 * giay_video), 360.0) - da_qua
 
 
+def _con_lai_chu(giay_video: float, da_qua: float) -> float:
+    """Ngân sách nhánh chữ `bat` = min(0,8·trần job, 600 s) trừ giây đã dùng (v2 + bộ nhận). Đo B4 (84 s, M-mini dev): dò vết ~85 s + lấp/cộng dồn
+    ~110–240 s + khoá cỡ 20 s + render 30 s ⇒ ~300–420 s sau nhận: trần 360 s của `_con_lai_qd` làm B4 rơi v2 gần như chắc."""
+    return min(0.8 * max(600.0, 10.0 * giay_video), 600.0) - da_qua
+
+
 def _quyet_dinh_bat(cot_qd: dict, boxes: list[BoxMoi], *, giay_video: float, da_qua: float, vet_cu, mien_tay: bool):
     """Chế độ `bat`: kết quả NHẬN (`cot_qd` từ `danh_gia_bong`) ⇒ (QuyetDinh, best). `co_render_qd` = mục của best có cấu hình render (P2)."""
     try:
@@ -258,7 +265,23 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
                 render.render_video(video, khung, dau_ra, ffmpeg, luong=LUONG_OPENCV,
                                     khung_chan=render.gom_khung_render([v.khung_chan for v in kq.vet]))
                 ra = dau_ra
+        # chốt giờ v2 TRƯỚC nhánh chữ ⇒ giay_xu_ly/ket_thuc giữ nguyên nghĩa v2 (giây chữ nằm riêng ở ch_giay*)
+        ket_thuc_v2 = time.time()
         d = Path(thu_muc_file) / str(vid)
+        # nhánh quỹ đạo v7 ở chế độ `bong`: chỉ GHI NHẬT KÝ, đầu ra vẫn là v2 (`tat` ⇒ không gọi bộ nhận)
+        if che == "bong":
+            cot_qd = quy_dao.danh_gia_bong(video, boxes)
+            if cot_qd.get("qd_trang_thai") == "khop" and not vet_cu and not mien_tay:  # R3: ảnh thử, KHÔNG đổi dau_ra/qd_trang_thai
+                cot_qd.update(_anh_thu_bong(video, cot_qd, d / "anh_thu"))
+        # nhánh chữ mờ bay ở chế độ `bat` (độc lập cờ quỹ đạo): nhận khop ⇒ dò vết + render che chữ THAY đầu ra v2; lỗi/không đủ điều kiện ⇒ v2.
+        # Bỏ qua lượt có vết cũ / box tay (plan §2) và khi quỹ đạo đã nhận khop. Không ném lỗi.
+        cot_ch: dict = {}
+        if chu_mo.che_do() == "bat" and not vet_cu and not mien_tay:
+            giay_video = nguon.so_khung() / (nguon.fps or 30.0)
+            cot_ch, khung_chu = chu_bat(video, dau_ra, ffmpeg, cot_qd.get("qd_trang_thai"),
+                                        lambda: _con_lai_chu(giay_video, time.time() - t0), LUONG_OPENCV)
+            if khung_chu is not None:  # dau_ra giờ là bản che chữ: ảnh trước/sau lấy vùng logo của nó, không phải của v2
+                ra, khung, qd_rieng = dau_ra, khung_chu, True
         cap_anh: dict = {}
         try:  # ảnh trước/sau chỉ để người duyệt xem: hỏng thì ghi log, video vẫn xong (hộp duyệt rơi về ảnh soi)
             cap_anh = tao_cap_truoc_sau(video, ra, khung, boxes, nguon.so_khung(), d) or {}
@@ -266,19 +289,12 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
                 log.warning("thay logo: video %s không có ảnh trước/sau (không đọc/ghi được khung)", vid)
         except Exception as e:  # noqa: BLE001
             log.warning("thay logo: không tạo được ảnh trước/sau video %s (%s): %s", vid, type(e).__name__, e)
-        # chốt giờ v2 TRƯỚC nhánh bong ⇒ giay_xu_ly/ket_thuc giữ nguyên nghĩa v2 (giây bong nằm riêng ở qd_giay/ch_giay)
-        ket_thuc_v2 = time.time()
-        # nhánh quỹ đạo v7 ở chế độ `bong`: chỉ GHI NHẬT KÝ, đầu ra vẫn là v2 (`tat` ⇒ không gọi bộ nhận)
-        if che == "bong":
-            cot_qd = quy_dao.danh_gia_bong(video, boxes)
-            if cot_qd.get("qd_trang_thai") == "khop" and not vet_cu and not mien_tay:  # R3: ảnh thử, KHÔNG đổi dau_ra/qd_trang_thai
-                cot_qd.update(_anh_thu_bong(video, cot_qd, d / "anh_thu"))
         trang_thai, ly_do = (kq.trang_thai, kq.ly_do) if kq else ("cho_nguoi", f"quỹ đạo (bat) giao người: {qd.ly_do}")
         if qd_rieng:
             trang_thai, ly_do = "render", ""
         # nhánh chữ mờ bay ở chế độ `bong` (độc lập cờ quỹ đạo): chỉ GHI NHẬT KÝ `ch_*`; bỏ qua lượt có vết cũ / box tay (plan §2)
-        cot_ch = (chu_mo.danh_gia_bong(video, cot_qd.get("qd_trang_thai"))
-                  if chu_mo.che_do() == "bong" and not vet_cu and not mien_tay else {})
+        if chu_mo.che_do() == "bong" and not vet_cu and not mien_tay:
+            cot_ch = chu_mo.danh_gia_bong(video, cot_qd.get("qd_trang_thai"))
         nhat_ky.cap_nhat_video(
             conn, vid, trang_thai=trang_thai, ket_thuc=ket_thuc_v2, giay_xu_ly=round(ket_thuc_v2 - t0, 1),
             rss_dinh_mb=_rss_dinh_mb(), loi_text=ly_do[:2000] or None,

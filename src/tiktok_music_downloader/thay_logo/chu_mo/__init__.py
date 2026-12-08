@@ -1,9 +1,10 @@
-"""Nhánh CHỮ MỜ BAY (logo chữ "Learna AI" mờ, trôi) — PR-1 chỉ chế độ `bong`: chạy bộ nhận, GHI NHẬT KÝ `ch_*`,
-KHÔNG đổi đầu ra (render vẫn là v2).
+"""Nhánh CHỮ MỜ BAY (logo chữ "Learna AI" mờ, trôi).
 
-Cờ `THAY_LOGO_CHU` = `tat` (mặc định) | `bong`; độc lập với `THAY_LOGO_QUY_DAO`. `bat` (định vị + render) là PR-2 —
-giá trị lạ đều coi như `tat`. Trước `bat` phải qua: ROI-1/ROI-2 (0 dương giả soi mắt trên ≥10 ca `khop`) + lô mù GĐ5 n≥15.
-`danh_gia_bong` không bao giờ ném lỗi: lỗi ⇒ `ch_trang_thai = 'loi'`, video vẫn xong như v2.
+Cờ `THAY_LOGO_CHU` = `tat` (mặc định) | `bong` | `bat`; độc lập với `THAY_LOGO_QUY_DAO`; giá trị lạ ⇒ `tat`.
+ - `bong`: chạy bộ nhận, GHI NHẬT KÝ `ch_*`, KHÔNG đổi đầu ra (render vẫn là v2).
+ - `bat` (`bat.py`): nhận `khop` ⇒ dò vết + render che chữ (`chay_bat.py`); lỗi/không nhận/quá ngân sách/không có khung gỡ/logo mới bật-tắt
+   ⇒ rơi v2 như cũ (`ch_quyet_dinh='v2'` + `ch_ly_do`). Bỏ cổng ROI-2/lô mù theo quyết định user 08/12 ("che được là chính").
+`danh_gia`/`danh_gia_bong` không bao giờ ném lỗi: lỗi ⇒ `ch_trang_thai = 'loi'`, video vẫn xong như v2.
 """
 from __future__ import annotations
 
@@ -26,9 +27,9 @@ TRANG_THAI = ("khop", "khong_khop", "ngoai_pham_vi_kho", "ngoai_pham_vi_fps", "n
 
 def che_do() -> str:
     v = os.environ.get(TEN_CO, "tat").strip().lower()
-    if v not in ("tat", "bong"):
+    if v not in ("tat", "bong", "bat"):
         if v:
-            log.warning("%s=%r không hỗ trợ ở bản này (chỉ tat|bong) ⇒ coi như tat", TEN_CO, v)
+            log.warning("%s=%r không hỗ trợ (chỉ tat|bong|bat) ⇒ coi như tat", TEN_CO, v)
         return "tat"
     return v
 
@@ -54,14 +55,20 @@ def chon_ket_qua(diem: float, doi_thu: dict[str, float]) -> str:
 
 
 def danh_gia_bong(video: str, qd_trang_thai: str | None = None) -> dict:
-    """Chạy bộ nhận ở chế độ `bong` ⇒ dict cột `ch_*` cho `nhat_ky.cap_nhat_video`. Không ném lỗi.
-    `ch_box_ngoai` để trống ở PR-1: ngưỡng T_hop_le/T_cuc_bo (plan §4.5) chưa chốt từ dữ liệu."""
+    """Chạy bộ nhận ở chế độ `bong` ⇒ dict cột `ch_*` cho `nhat_ky.cap_nhat_video`. Không ném lỗi."""
+    return danh_gia(video, qd_trang_thai)[0]
+
+
+def danh_gia(video: str, qd_trang_thai: str | None = None) -> tuple[dict, dict | None]:
+    """Bộ nhận ⇒ (cột `ch_*`, kết quả thô của `nhan.nhan` | None). Không ném lỗi.
+    `ch_box_ngoai` để trống: ngưỡng T_hop_le/T_cuc_bo (plan §4.5) chưa chốt từ dữ liệu."""
     t0 = time.time()
     cot: dict = {"ch_trang_thai": "loi"}
+    r = None
     try:
         if qd_trang_thai == "khop":   # nhánh quỹ đạo đã nhận ⇒ không chạy chữ (plan §2)
             cot["ch_trang_thai"] = "bo_qua_quy_dao"
-            return cot
+            return cot, None
         ca = cv2.VideoCapture(video)
         try:
             rong, cao, fps = int(ca.get(cv2.CAP_PROP_FRAME_WIDTH)), int(ca.get(cv2.CAP_PROP_FRAME_HEIGHT)), float(ca.get(cv2.CAP_PROP_FPS) or 0)
@@ -70,7 +77,7 @@ def danh_gia_bong(video: str, qd_trang_thai: str | None = None) -> dict:
         ngoai = kiem_pham_vi(rong, cao, fps)
         if ngoai:
             cot["ch_trang_thai"] = ngoai
-            return cot
+            return cot, None
         from .nhan import K_SHIP, nhan
         r = nhan(video)
         L = r["learna"]
@@ -82,8 +89,8 @@ def danh_gia_bong(video: str, qd_trang_thai: str | None = None) -> dict:
         # ngưỡng T chỉ đúng với đủ K_SHIP mẫu: giải mã hụt khung ⇒ `loi`, vẫn ghi điểm để soi
         cot["ch_trang_thai"] = chon_ket_qua(L["s2"], r["doi_thu"]) if r["n_mau"] >= K_SHIP else "loi"
     except Exception as e:  # noqa: BLE001 — bong không được làm hỏng job
-        log.warning("thay logo chữ mờ (bong) lỗi %s: %s", type(e).__name__, e)
+        log.warning("thay logo chữ mờ (nhận) lỗi %s: %s", type(e).__name__, e)
         cot["ch_trang_thai"] = "loi"
     finally:
         cot["ch_giay"] = round(time.time() - t0, 1)
-    return cot
+    return cot, r

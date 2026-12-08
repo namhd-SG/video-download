@@ -1,11 +1,11 @@
-"""Cờ THAY_LOGO_CHU (PR-1: tat|bong): `tat` không gọi bộ nhận; `bong` chỉ ghi cột ch_* (đầu ra = v2); lỗi bộ nhận không làm hỏng job;
+"""Cờ THAY_LOGO_CHU (tat|bong|bat): `tat` không gọi bộ nhận; `bong` chỉ ghi cột ch_* (đầu ra = v2); lỗi bộ nhận không làm hỏng job;
 cổng phạm vi khổ/fps; luật nhận 1 logo thắng; bỏ qua khi quỹ đạo đã khớp / có vết cũ / box tay; phiên bản đổi khi tài nguyên chữ đổi."""
 import pytest
 
 from tiktok_music_downloader.thay_logo import chu_mo, nhat_ky
 
 
-@pytest.mark.parametrize("gt,mong", [(None, "tat"), ("tat", "tat"), ("bong", "bong"), (" BONG ", "bong"), ("bat", "tat"), ("x", "tat")])
+@pytest.mark.parametrize("gt,mong", [(None, "tat"), ("tat", "tat"), ("bong", "bong"), (" BONG ", "bong"), ("bat", "bat"), ("x", "tat")])
 def test_che_do(monkeypatch, gt, mong):
     if gt is None:
         monkeypatch.delenv(chu_mo.TEN_CO, raising=False)
