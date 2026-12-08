@@ -8,7 +8,14 @@
   Khung còn lại: khớp lại trong cửa sổ ±40 px quanh nội suy; vẫn yếu (< 0,35) ⇒ nội suy (đếm và in ra để soi).
 - Ước logo (a, aC) như uoc_logo_lynix: hồi quy J = aC + (1−a)·Telea vòng ngoài; dời tâm bảng về tâm khối logo (2 lượt).
 - Ra <thu_muc_ra>: bang.npy, <muc>_pose.json (dạng {T, diem, nb} cho thu_vien._gap_khuc), logo_<muc>.npz (a, aC, vung), logo_<muc>.png, bao_cao.json.
-Sau đó: chép pose json vào tai_nguyen/quy_dao, dong_logo_r1 ⇒ logo_<muc>.npz thư viện, thêm NGUON ở dong_goi_quy_dao_render.py, khai báo mục (xem icon_p_tim).
+Sau đó (KHO LOGO DẠNG DỮ LIỆU — KHÔNG sửa code Python; schema đầy đủ ở thay_logo/quy_dao/kho_muc.py, mẫu: tai_nguyen/quy_dao/muc/icon_mat_54.json):
+  1. chép <muc>_pose.json            ⇒ src/tiktok_music_downloader/thay_logo/tai_nguyen/quy_dao/
+  2. dong_logo_r1 ⇒ logo_<muc>.npz   ⇒ cùng thư mục (thư viện nhận: L0, L1, a, logo)
+  3. viết manifest muc/<muc>.json    ⇒ tai_nguyen/quy_dao/muc/ (pose, fps_goc, cau_hinh, [kiem_noi_dung], co_render, nguon_render, ghi_chu)
+  4. mục "mo" (gỡ được): thêm co_render=true + nguon_render, chạy scripts/dong_goi_quy_dao_render.py ⇒ render/bd_<muc>.npz + MANIFEST.json (tự nhận
+     mục manifest); mục "kin" (phủ kín) bỏ qua bước này.
+  Nạp: manifest sai/thiếu tệp ⇒ LoiKhoLogo lúc import (test_thay_logo_kho_logo_du_lieu.py). Chạy pytest rồi deploy (tệp đi kèm package).
+  Mục cần ngoại suy (kiểu icon_lynix) hoặc bảng tuần hoàn (ho1/elip/lissajous) vẫn là code trong thu_vien.py.
 """
 from __future__ import annotations
 
@@ -236,34 +243,41 @@ def main():
     T = [k[y0:y1, x0:x1] for k in kenh(cv2.imread(ar.mau))]
     vk, fps = zip(*(doc_khung(v) for v in ar.videos))
     km, bang, nguon = do_duong(vk, T)
+    bc = dung_va_ghi(ar.muc, ra, vk, fps, bang, nguon, ar.canh, [Path(v).name for v in ar.videos])
+    print(json.dumps(bc, ensure_ascii=False))
+
+
+def dung_va_ghi(muc, ra, vk, fps, bang, nguon, canh, ten_video):
+    """Từ bảng vết (do_duong) ⇒ dời tâm về khối logo, ước logo, ghi bang.npy / <muc>_pose.json / logo_<muc>.npz / .png / bao_cao.json. Trả báo cáo."""
+    ra = Path(ra); ra.mkdir(parents=True, exist_ok=True)
     np.save(ra / "bang_mau.npy", bang)
     # dời tâm: tâm mẫu ⇒ tâm khối logo (a > 0,1), 2 lượt
     dich = np.zeros(2)
     for _ in range(2):
-        a, A, vung, nk = uoc_logo(vk, bang + dich, ar.canh)
+        a, A, vung, nk = uoc_logo(vk, bang + dich, canh)
         ys, xs = np.nonzero(a.mean(2) > 0.1)
         if not len(xs):
             break
         dich += ((xs.min() + xs.max()) / 2 - H, (ys.min() + ys.max()) / 2 - H)   # cat() đặt (cx, cy) vào điểm ảnh H (không phải (S−1)/2: lệch +0,5 px — agy R1b)
-    a, A, vung, nk = uoc_logo(vk, bang + dich, ar.canh)
+    a, A, vung, nk = uoc_logo(vk, bang + dich, canh)
     bang = bang + dich
     am = a.mean(2); ys, xs = np.nonzero(am > 0.1)
     np.save(ra / "bang.npy", bang)
-    json.dump({"ghi_chu": f"{ar.muc}: bang do tho tung khung ({len(bang)} khung) tu {', '.join(Path(v).name for v in ar.videos)} (scripts/them_muc_quy_dao.py)",
+    json.dump({"ghi_chu": f"{muc}: bang do tho tung khung ({len(bang)} khung) tu {', '.join(ten_video)} (scripts/them_muc_quy_dao.py)",
                "fps_goc": float(fps[0]), "T": list(range(len(bang))), "diem": [[round(float(x), 1), round(float(y), 1)] for x, y in bang], "nb": max(900, len(bang))},
-              open(ra / f"{ar.muc}_pose.json", "w"), ensure_ascii=False, indent=1)
-    np.savez(ra / f"logo_{ar.muc}.npz", a=a, aC=A, vung=vung)
+              open(ra / f"{muc}_pose.json", "w"), ensure_ascii=False, indent=1)
+    np.savez(ra / f"logo_{muc}.npz", a=a, aC=A, vung=vung)
     C = np.where(a > 0.05, A / np.maximum(a, 1e-3), 0)
-    cv2.imwrite(str(ra / f"logo_{ar.muc}.png"), np.hstack([cv2.resize(np.dstack([am * 255] * 3).clip(0, 255).astype(np.uint8), None, fx=3, fy=3, interpolation=0),
+    cv2.imwrite(str(ra / f"logo_{muc}.png"), np.hstack([cv2.resize(np.dstack([am * 255] * 3).clip(0, 255).astype(np.uint8), None, fx=3, fy=3, interpolation=0),
                                                          cv2.resize(C.clip(0, 255).astype(np.uint8), None, fx=3, fy=3, interpolation=0)]))
-    bc = {"muc": ar.muc, "so_video": len(vk), "so_khung": len(bang), "fps": fps, "chac": int((nguon == 2).sum()), "cua_so": int((nguon == 1).sum()),
+    bc = {"muc": muc, "so_video": len(vk), "so_khung": len(bang), "fps": fps, "chac": int((nguon == 2).sum()), "cua_so": int((nguon == 1).sum()),
           "noi_suy": [int(i) for i in np.nonzero(nguon == 0)[0]], "nghi_ngo": getattr(do_duong, "nghi_ngo", []), "nhay_lon": getattr(do_duong, "nhay_lon", []), "tat": getattr(do_duong, "tat", []), "dich_tam": [round(float(v), 1) for v in dich], "khung_uoc_logo": nk,
           "logo_rong_cao": [int(xs.max() - xs.min() + 1), int(ys.max() - ys.min() + 1)] if len(xs) else None,
           "a_p50_p90_max": [round(float(v), 3) for v in np.percentile(am[am > 0.05], [50, 90, 100])] if (am > 0.05).any() else None,
           "x_min_max": [round(float(bang[:, 0].min()), 1), round(float(bang[:, 0].max()), 1)],
           "y_min_max": [round(float(bang[:, 1].min()), 1), round(float(bang[:, 1].max()), 1)]}
     json.dump(bc, open(ra / "bao_cao.json", "w"), ensure_ascii=False, indent=1)
-    print(json.dumps(bc, ensure_ascii=False))
+    return bc
 
 
 if __name__ == "__main__":

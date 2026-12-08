@@ -1,0 +1,53 @@
+{
+ "muc": "icon_mat_54",
+ "ghi_chu": "icon mặt người tròn ~96 px (video 54, 08/12). Khung 0 CHƯA có logo, khung 1 hiện ~50% (agy R1b) ⇒ k_dau. Alpha lõi ~0,75 ⇒ gỡ khuếch đại sai số ⇒ viền cầu vồng ⇒ sm=2 (agy R2b Phụ). Ngưỡng cổng nội dung siết 08/12 (agy R1b Q4, R2b Q4/Q7): dương = bootstrap thật + 38 nền ghép, lề 0,03; nền goc/v40.mp4 trùng byte 54.mp4 đã bỏ.",
+ "thu_tu": 1,
+ "pose": "icon_mat_54_pose.json",
+ "fps_goc": 30.0,
+ "duoi_khong_ro": true,
+ "duoi_ket_giay": 0,
+ "bat_cho_phep": true,
+ "chan_luon": true,
+ "co_render": true,
+ "nguon_render": "loat-261208/m54/logo_icon_mat_54.npz",
+ "cau_hinh": {
+  "loai": "mo",
+  "canh_moi": 128,
+  "duc": 0.3,
+  "goc_bu": 0.0,
+  "sm": 2.0,
+  "cho_phep_bat": true,
+  "can_du_logo": [
+   "logo"
+  ],
+  "can": {
+   "mat_na": "vuong",
+   "R": 4,
+   "canh_mep": 100,
+   "dg": 0.0,
+   "diem_min": 0.3,
+   "dich_max": 5.0
+  },
+  "k_dau": {
+   "0": 0.0,
+   "1": 0.5,
+   "2": 1.0
+  },
+  "k_dau_fps": 30.0
+ },
+ "kiem_noi_dung": {
+  "k_hat_min": 0.9,
+  "k_hat_max": 1.13,
+  "k_kenh_min": [
+   0.88,
+   0.8,
+   0.71
+  ],
+  "k_kenh_max": [
+   1.15,
+   1.16,
+   1.17
+  ],
+  "rho_du_max": 0.25
+ }
+}
