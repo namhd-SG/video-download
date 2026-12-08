@@ -8,7 +8,14 @@
   Khung còn lại: khớp lại trong cửa sổ ±40 px quanh nội suy; vẫn yếu (< 0,35) ⇒ nội suy (đếm và in ra để soi).
 - Ước logo (a, aC) như uoc_logo_lynix: hồi quy J = aC + (1−a)·Telea vòng ngoài; dời tâm bảng về tâm khối logo (2 lượt).
 - Ra <thu_muc_ra>: bang.npy, <muc>_pose.json (dạng {T, diem, nb} cho thu_vien._gap_khuc), logo_<muc>.npz (a, aC, vung), logo_<muc>.png, bao_cao.json.
-Sau đó: chép pose json vào tai_nguyen/quy_dao, dong_logo_r1 ⇒ logo_<muc>.npz thư viện, thêm NGUON ở dong_goi_quy_dao_render.py, khai báo mục (xem icon_p_tim).
+Sau đó (KHO LOGO DẠNG DỮ LIỆU — KHÔNG sửa code Python; schema đầy đủ ở thay_logo/quy_dao/kho_muc.py, mẫu: tai_nguyen/quy_dao/muc/icon_mat_54.json):
+  1. chép <muc>_pose.json            ⇒ src/tiktok_music_downloader/thay_logo/tai_nguyen/quy_dao/
+  2. dong_logo_r1 ⇒ logo_<muc>.npz   ⇒ cùng thư mục (thư viện nhận: L0, L1, a, logo)
+  3. viết manifest muc/<muc>.json    ⇒ tai_nguyen/quy_dao/muc/ (pose, fps_goc, cau_hinh, [kiem_noi_dung], co_render, nguon_render, ghi_chu)
+  4. mục "mo" (gỡ được): thêm co_render=true + nguon_render, chạy scripts/dong_goi_quy_dao_render.py ⇒ render/bd_<muc>.npz + MANIFEST.json (tự nhận
+     mục manifest); mục "kin" (phủ kín) bỏ qua bước này.
+  Nạp: manifest sai/thiếu tệp ⇒ LoiKhoLogo lúc import (test_thay_logo_kho_logo_du_lieu.py). Chạy pytest rồi deploy (tệp đi kèm package).
+  Mục cần ngoại suy (kiểu icon_lynix) hoặc bảng tuần hoàn (ho1/elip/lissajous) vẫn là code trong thu_vien.py.
 """
 from __future__ import annotations
 

@@ -11,30 +11,27 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from functools import lru_cache, partial
-from pathlib import Path
 from typing import Callable
 
 import numpy as np
 
-THU_MUC = Path(__file__).resolve().parent.parent / "tai_nguyen" / "quy_dao"
+from .kho_muc import THU_MUC, kho
+
+KHO = kho()  # mục khai bằng dữ liệu (manifest hỏng ⇒ LoiKhoLogo ngay lúc import)
 KHUNG_GOC = (720, 1280)  # (rộng, cao) hệ toạ độ mọi bảng quỹ đạo
 
 # Quỹ đạo là bảng ĐO THÔ theo số khung (không tuần hoàn): không co giãn, không nhịp đều theo cung.
 # Mục 1 video / 1 mẫu quảng cáo đo bằng scripts/them_muc_quy_dao.py: bảng đo thô {T, diem, nb} riêng mục, cùng tên quỹ đạo = tên mục.
-# mục -> (tệp tư thế, fps gốc). Thêm mục mới: thêm 1 dòng ở đây + MUC_DO_TOOL trong quy_dao/__init__.py.
-MUC_DO_TOOL: dict[str, tuple[str, float]] = {
-    "icon_mat_54": ("icon_mat_54_pose.json", 30.0),        # icon mặt người tròn ~96 px (video 54, 08/12)
-    "icon_khien_107": ("icon_khien_107_pose.json", 30.0),  # ô vuông mờ + khiên xanh ~44 px (video 107, 08/12)
-    "icon_75": ("icon_75_pose.json", 30.0),                # ảnh vuông KÍN ~57 px vừa xoay (−2,4°/khung) vừa bay, chu kỳ 150 khung (video 75, 08/12); PHỦ KÍN
-    "icon_mat_76": ("icon_mat_76_pose.json", 30.0),        # ô mặt người bo góc ~73 px, bay nhanh dọc mép, không xoay (video 76, 08/12); PHỦ KÍN
-}
+# Mục đo bằng tool nay KHAI BÁO BẰNG DỮ LIỆU (`tai_nguyen/quy_dao/muc/<mục>.json`, xem kho_muc.py): thêm mục = chép tệp, không sửa code.
+# mục -> (tệp tư thế, fps gốc), đúng thứ tự thu_tu của manifest.
+MUC_DO_TOOL: dict[str, tuple[str, float]] = {m.ten: (m.pose, m.fps_goc) for m in KHO}
 BANG_THO = frozenset({"ho1", "icon_xanh_la", "icon_lynix", "icon_p_tim", *MUC_DO_TOOL})
 # Bảng thô mà NGOÀI miền đo (NaN đuôi / quá T[-1]) = KHÔNG BIẾT đường bay (khác ho1: NaN = logo tắt thật).
 # Video có khung rơi ngoài miền ⇒ `tu_the_khung` ném ValueError ⇒ cổng nội dung không đạt + render rơi v2 (agy R1b 07/12 Q1).
-BANG_DUOI_KHONG_RO = frozenset({"icon_xanh_la", "icon_lynix", "icon_p_tim", *MUC_DO_TOOL})
+BANG_DUOI_KHONG_RO = frozenset({"icon_xanh_la", "icon_lynix", "icon_p_tim", *(m.ten for m in KHO if m.duoi_khong_ro)})
 # Màn kết KHÔNG logo ở cuối mọi video của quỹ đạo (giây): các khung đó KHÔNG gỡ (gỡ trên nền sạch = để lại vết) ⇒ tư thế NaN,
 # và không tính vào miền đo khi kiểm BANG_DUOI_KHONG_RO. Lynix: 150 khung cuối (5 s, 30 fps) ở cả 61/100/81 (đo 07/12).
-DUOI_KET_GIAY: dict[str, float] = {"icon_lynix": 5.0}
+DUOI_KET_GIAY: dict[str, float] = {"icon_lynix": 5.0, **{m.ten: m.duoi_ket_giay for m in KHO if m.duoi_ket_giay > 0}}
 
 # CO GIÃN đường bay quanh tâm quỹ đạo (ca B3 = elip_5s ×1,15); bảng đo thô (ho1) không co giãn.
 CO_GIAN = (0.87, 1.0, 1.15)

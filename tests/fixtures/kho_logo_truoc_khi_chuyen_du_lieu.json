@@ -1,0 +1,834 @@
+{
+ "ALLOWLIST": [
+  "ho1",
+  "icon_75",
+  "icon_A3",
+  "icon_A4",
+  "icon_A67",
+  "icon_khien_107",
+  "icon_lynix",
+  "icon_mat_54",
+  "icon_mat_76",
+  "icon_p_tim",
+  "icon_xanh_la"
+ ],
+ "CAU_HINH": {
+  "ho1": {
+   "loai": "mo",
+   "canh_moi": 111,
+   "duc": 0.3,
+   "goc_bu": 0.0,
+   "sm": 0.0,
+   "cho_phep_bat": true,
+   "can_du_logo": [
+    "logo"
+   ],
+   "can": {
+    "mat_na": "vuong",
+    "R": 4,
+    "canh_mep": 100,
+    "dg": 1.5,
+    "diem_min": 0.3,
+    "dich_max": null
+   }
+  },
+  "icon_A3": {
+   "loai": "mo",
+   "canh_moi": 70,
+   "duc": 0.3,
+   "goc_bu": 45.0,
+   "sm": 0.0,
+   "cho_phep_bat": true,
+   "can_du_logo": [
+    "logo"
+   ],
+   "can": {
+    "mat_na": "loi",
+    "R": 5,
+    "canh_mep": 80,
+    "dg": 2.5,
+    "diem_min": 0.45,
+    "dich_max": 5.0
+   }
+  },
+  "icon_A67": {
+   "loai": "mo",
+   "canh_moi": 70,
+   "duc": 0.3,
+   "goc_bu": 45.0,
+   "sm": 0.0,
+   "cho_phep_bat": true,
+   "can_du_logo": [
+    "logo"
+   ],
+   "can": {
+    "mat_na": "loi",
+    "R": 5,
+    "canh_mep": 80,
+    "dg": 2.5,
+    "diem_min": 0.45,
+    "dich_max": 5.0
+   }
+  },
+  "icon_xanh_la": {
+   "loai": "mo",
+   "canh_moi": 150,
+   "duc": 0.3,
+   "goc_bu": 0.0,
+   "sm": 0.0,
+   "cho_phep_bat": true,
+   "can_du_logo": [
+    "logo"
+   ],
+   "can": {
+    "mat_na": "vuong",
+    "R": 4,
+    "canh_mep": 100,
+    "dg": 0.0,
+    "diem_min": 0.3,
+    "dich_max": 5.0
+   }
+  },
+  "icon_lynix": {
+   "loai": "mo",
+   "canh_moi": 97,
+   "duc": 0.3,
+   "goc_bu": 0.0,
+   "sm": 0.0,
+   "cho_phep_bat": true,
+   "can_du_logo": [
+    "logo"
+   ],
+   "can": {
+    "mat_na": "vuong",
+    "R": 4,
+    "canh_mep": 100,
+    "dg": 0.0,
+    "diem_min": 0.3,
+    "dich_max": 5.0
+   }
+  },
+  "icon_p_tim": {
+   "loai": "mo",
+   "canh_moi": 109,
+   "duc": 0.3,
+   "goc_bu": 0.0,
+   "sm": 0.0,
+   "cho_phep_bat": true,
+   "can_du_logo": [
+    "logo"
+   ],
+   "can": {
+    "mat_na": "vuong",
+    "R": 4,
+    "canh_mep": 100,
+    "dg": 0.0,
+    "diem_min": 0.3,
+    "dich_max": 5.0
+   }
+  },
+  "icon_mat_54": {
+   "loai": "mo",
+   "canh_moi": 128,
+   "duc": 0.3,
+   "goc_bu": 0.0,
+   "sm": 2.0,
+   "cho_phep_bat": true,
+   "can_du_logo": [
+    "logo"
+   ],
+   "can": {
+    "mat_na": "vuong",
+    "R": 4,
+    "canh_mep": 100,
+    "dg": 0.0,
+    "diem_min": 0.3,
+    "dich_max": 5.0
+   },
+   "k_dau": {
+    "0": 0.0,
+    "1": 0.5,
+    "2": 1.0
+   },
+   "k_dau_fps": 30.0
+  },
+  "icon_khien_107": {
+   "loai": "mo",
+   "canh_moi": 62,
+   "duc": 0.3,
+   "goc_bu": 0.0,
+   "sm": 0.0,
+   "cho_phep_bat": true,
+   "can_du_logo": [
+    "logo"
+   ],
+   "can": {
+    "mat_na": "vuong",
+    "R": 4,
+    "canh_mep": 56,
+    "dg": 0.0,
+    "diem_min": 0.3,
+    "dich_max": 5.0
+   }
+  },
+  "icon_75": {
+   "loai": "kin",
+   "canh_moi": 112,
+   "duc": 1.0,
+   "goc_bu": 0.0,
+   "sm": 0.0,
+   "cho_phep_bat": true,
+   "can_du_logo": [
+    "logo"
+   ],
+   "phu_kin": true,
+   "can": null
+  },
+  "icon_mat_76": {
+   "loai": "kin",
+   "canh_moi": 104,
+   "duc": 1.0,
+   "goc_bu": 0.0,
+   "sm": 0.0,
+   "cho_phep_bat": true,
+   "can_du_logo": [
+    "logo"
+   ],
+   "phu_kin": true,
+   "can": null,
+   "ncc_thong_cao": true,
+   "ncc_q": 30
+  },
+  "icon_A67_B3": {
+   "loai": "mo",
+   "canh_moi": 82,
+   "duc": 0.3,
+   "goc_bu": 45.0,
+   "sm": 1.0,
+   "cho_phep_bat": true,
+   "can_du_logo": [
+    "logo"
+   ],
+   "can": {
+    "mat_na": "loi",
+    "R": 5,
+    "canh_mep": 80,
+    "dg": 2.5,
+    "diem_min": 0.45,
+    "dich_max": 5.0
+   },
+   "k_dau": {
+    "0": 0.0,
+    "1": 0.0,
+    "2": 0.089,
+    "3": 0.124,
+    "4": 0.255,
+    "5": 0.158,
+    "6": 0.546,
+    "7": 0.295,
+    "8": 0.34,
+    "9": 0.884,
+    "10": 1.0
+   },
+   "k_dau_fps": 30.0
+  }
+ },
+ "MUC_CHAN_LUON": [
+  "icon_75",
+  "icon_khien_107",
+  "icon_lynix",
+  "icon_mat_54",
+  "icon_mat_76",
+  "icon_p_tim"
+ ],
+ "BAT_CHO_PHEP": [
+  "ho1",
+  "icon_75",
+  "icon_A3",
+  "icon_A67",
+  "icon_khien_107",
+  "icon_lynix",
+  "icon_mat_54",
+  "icon_mat_76",
+  "icon_p_tim",
+  "icon_xanh_la"
+ ],
+ "MUC_RENDER": [
+  "ho1",
+  "icon_A3",
+  "icon_A67",
+  "icon_A67_B3",
+  "icon_xanh_la",
+  "icon_lynix",
+  "icon_p_tim",
+  "icon_mat_54",
+  "icon_khien_107"
+ ],
+ "BANG_THO": [
+  "ho1",
+  "icon_75",
+  "icon_khien_107",
+  "icon_lynix",
+  "icon_mat_54",
+  "icon_mat_76",
+  "icon_p_tim",
+  "icon_xanh_la"
+ ],
+ "BANG_DUOI_KHONG_RO": [
+  "icon_75",
+  "icon_khien_107",
+  "icon_lynix",
+  "icon_mat_54",
+  "icon_mat_76",
+  "icon_p_tim",
+  "icon_xanh_la"
+ ],
+ "DUOI_KET_GIAY": {
+  "icon_lynix": 5.0
+ },
+ "MUC_DO_TOOL": {
+  "icon_mat_54": [
+   "icon_mat_54_pose.json",
+   30.0
+  ],
+  "icon_khien_107": [
+   "icon_khien_107_pose.json",
+   30.0
+  ],
+  "icon_75": [
+   "icon_75_pose.json",
+   30.0
+  ],
+  "icon_mat_76": [
+   "icon_mat_76_pose.json",
+   30.0
+  ]
+ },
+ "K_HAT_MIN": {
+  "icon_xanh_la": 0.6,
+  "icon_lynix": 0.4,
+  "icon_p_tim": 0.6,
+  "icon_mat_54": 0.9,
+  "icon_khien_107": 0.87
+ },
+ "K_KENH_MIN": {
+  "icon_lynix": [
+   0.1,
+   0.5,
+   0.0
+  ],
+  "icon_p_tim": [
+   0.75,
+   0.75,
+   0.75
+  ],
+  "icon_mat_54": [
+   0.88,
+   0.8,
+   0.71
+  ],
+  "icon_khien_107": [
+   0.82,
+   0.84,
+   0.78
+  ]
+ },
+ "K_HAT_MAX": {
+  "icon_xanh_la": 1.6,
+  "icon_lynix": 1.4,
+  "icon_p_tim": 1.4,
+  "icon_mat_54": 1.13,
+  "icon_khien_107": 1.17
+ },
+ "K_KENH_MAX": {
+  "icon_xanh_la": [
+   2.0,
+   2.0,
+   2.0
+  ],
+  "icon_lynix": [
+   2.0,
+   2.0,
+   2.0
+  ],
+  "icon_p_tim": [
+   2.0,
+   1.3,
+   1.3
+  ],
+  "icon_mat_54": [
+   1.15,
+   1.16,
+   1.17
+  ],
+  "icon_khien_107": [
+   1.17,
+   1.19,
+   1.16
+  ]
+ },
+ "RHO_DU_MAX": {
+  "icon_mat_54": 0.25
+ },
+ "TI_CR_Y_MIN": {
+  "icon_lynix": 0.6
+ },
+ "CAN_RANH_KET": [
+  "icon_lynix"
+ ],
+ "SO_KHUNG_MUC": {
+  "icon_lynix": 96
+ },
+ "NGOAI_SUY": [
+  "icon_lynix"
+ ],
+ "DANH_SACH": [
+  [
+   "ho1",
+   [
+    "ho1"
+   ],
+   25.0,
+   []
+  ],
+  [
+   "icon_xanh_la",
+   [
+    "icon_xanh_la"
+   ],
+   30.0,
+   []
+  ],
+  [
+   "icon_lynix",
+   [
+    "icon_lynix"
+   ],
+   30.0,
+   []
+  ],
+  [
+   "icon_p_tim",
+   [
+    "icon_p_tim"
+   ],
+   30.0,
+   []
+  ],
+  [
+   "icon_mat_54",
+   [
+    "icon_mat_54"
+   ],
+   30.0,
+   []
+  ],
+  [
+   "icon_khien_107",
+   [
+    "icon_khien_107"
+   ],
+   30.0,
+   []
+  ],
+  [
+   "icon_75",
+   [
+    "icon_75"
+   ],
+   30.0,
+   []
+  ],
+  [
+   "icon_mat_76",
+   [
+    "icon_mat_76"
+   ],
+   30.0,
+   []
+  ],
+  [
+   "elip_5s",
+   [
+    "icon_A3",
+    "icon_A67",
+    "icon_A67_B3",
+    "ho2"
+   ],
+   30.0,
+   [
+    "deuu"
+   ]
+  ],
+  [
+   "elip_a4",
+   [
+    "icon_A4"
+   ],
+   30.0,
+   []
+  ],
+  [
+   "lissajous_a1",
+   [
+    "cam_A1"
+   ],
+   30.0,
+   []
+  ]
+ ],
+ "BANG_SHA": {
+  "ho1": "ebee6a2524d1e86ddf51e3cc93334547418edf424877184237eb1d4dc8f29297",
+  "icon_xanh_la": "f8de611d5927f3f800a4fa62a266f02264abce4daf66456985dd7940a086b41d",
+  "icon_lynix": "55c8e3b2805b673182c84afd16683409b048ef5cc82dd6055b9751abcaf47b71",
+  "icon_p_tim": "7537d5151b76d7bf01db5651121b07b4c936a08b5e27aa107164ba1d6952165d",
+  "icon_mat_54": "b5cf58d1e364218679ac39d3b8bd4308591fae01ab69ceb77175fd54af3bf157",
+  "icon_khien_107": "944b8d765d780147405a9714a06418c5895d4811ca5b1c442eec4f022631bd87",
+  "icon_75": "508d98227400391ab21f9844d9287ecd98e4a1a3b3322b21751c8fbfa5ee5fea",
+  "icon_mat_76": "f9eb87ea7550432e37be1c8396be01a0d308bf83d8968b5feeef061fe099150d",
+  "elip_5s": "d71ccc3570f187d954c6e65c2330a747bf4cc29383f93e7d8470ed532e099e86",
+  "elip_a4": "091e6f15fb4b14625e5247622c76bf4eb5cca0eec5275cba6b99e8dd58d085c3",
+  "lissajous_a1": null
+ },
+ "BIEN_THE": [
+  [
+   "ho1",
+   "ho1",
+   "",
+   1.0,
+   "ebee6a2524d1e86ddf51e3cc93334547418edf424877184237eb1d4dc8f29297",
+   true,
+   [
+    "ho1"
+   ],
+   25.0
+  ],
+  [
+   "icon_xanh_la",
+   "icon_xanh_la",
+   "",
+   1.0,
+   "f8de611d5927f3f800a4fa62a266f02264abce4daf66456985dd7940a086b41d",
+   false,
+   [
+    "icon_xanh_la"
+   ],
+   30.0
+  ],
+  [
+   "icon_lynix",
+   "icon_lynix",
+   "",
+   1.0,
+   "55c8e3b2805b673182c84afd16683409b048ef5cc82dd6055b9751abcaf47b71",
+   false,
+   [
+    "icon_lynix"
+   ],
+   30.0
+  ],
+  [
+   "icon_p_tim",
+   "icon_p_tim",
+   "",
+   1.0,
+   "7537d5151b76d7bf01db5651121b07b4c936a08b5e27aa107164ba1d6952165d",
+   false,
+   [
+    "icon_p_tim"
+   ],
+   30.0
+  ],
+  [
+   "icon_mat_54",
+   "icon_mat_54",
+   "",
+   1.0,
+   "b5cf58d1e364218679ac39d3b8bd4308591fae01ab69ceb77175fd54af3bf157",
+   false,
+   [
+    "icon_mat_54"
+   ],
+   30.0
+  ],
+  [
+   "icon_khien_107",
+   "icon_khien_107",
+   "",
+   1.0,
+   "944b8d765d780147405a9714a06418c5895d4811ca5b1c442eec4f022631bd87",
+   false,
+   [
+    "icon_khien_107"
+   ],
+   30.0
+  ],
+  [
+   "icon_75",
+   "icon_75",
+   "",
+   1.0,
+   "508d98227400391ab21f9844d9287ecd98e4a1a3b3322b21751c8fbfa5ee5fea",
+   true,
+   [
+    "icon_75"
+   ],
+   30.0
+  ],
+  [
+   "icon_mat_76",
+   "icon_mat_76",
+   "",
+   1.0,
+   "f9eb87ea7550432e37be1c8396be01a0d308bf83d8968b5feeef061fe099150d",
+   false,
+   [
+    "icon_mat_76"
+   ],
+   30.0
+  ],
+  [
+   "elip_5s@0.87",
+   "elip_5s",
+   "",
+   0.87,
+   "b2b5e92158fa450208e0d49352026d123f1208a71f3f2a2f756f6e56b2b326dd",
+   true,
+   [
+    "icon_A3",
+    "icon_A67",
+    "icon_A67_B3",
+    "ho2"
+   ],
+   30.0
+  ],
+  [
+   "elip_5s",
+   "elip_5s",
+   "",
+   1.0,
+   "d71ccc3570f187d954c6e65c2330a747bf4cc29383f93e7d8470ed532e099e86",
+   true,
+   [
+    "icon_A3",
+    "icon_A67",
+    "icon_A67_B3",
+    "ho2"
+   ],
+   30.0
+  ],
+  [
+   "elip_5s@1.15",
+   "elip_5s",
+   "",
+   1.15,
+   "829c5aa0edaac74e9edd939f920bd14546371d6d170545c0906d45205fc24e6a",
+   true,
+   [
+    "icon_A3",
+    "icon_A67",
+    "icon_A67_B3",
+    "ho2"
+   ],
+   30.0
+  ],
+  [
+   "elip_5s~deu@0.87",
+   "elip_5s",
+   "deu",
+   0.87,
+   "481ef1bb54e76bc66907be81d311fb7614e0d22f8016c63fabb654a2a85497bd",
+   true,
+   [
+    "icon_A3",
+    "icon_A67",
+    "icon_A67_B3",
+    "ho2"
+   ],
+   30.0
+  ],
+  [
+   "elip_5s~deu",
+   "elip_5s",
+   "deu",
+   1.0,
+   "f855ad840abbcdf74d7d51bd80fa2f5d7cde7f984994a985fef78587ec987bea",
+   true,
+   [
+    "icon_A3",
+    "icon_A67",
+    "icon_A67_B3",
+    "ho2"
+   ],
+   30.0
+  ],
+  [
+   "elip_5s~deu@1.15",
+   "elip_5s",
+   "deu",
+   1.15,
+   "f8d73b0a1174ce2f133931093212cbd8f2f86ae9d09fee23bbb8107b2acca340",
+   true,
+   [
+    "icon_A3",
+    "icon_A67",
+    "icon_A67_B3",
+    "ho2"
+   ],
+   30.0
+  ],
+  [
+   "elip_5s~deuu@0.87",
+   "elip_5s",
+   "deuu",
+   0.87,
+   "d224089040f3120ba1cb7e6659848be00c44e82a13ddcc1cf54ade2b3b06f399",
+   true,
+   [
+    "icon_A3",
+    "icon_A67",
+    "icon_A67_B3",
+    "ho2"
+   ],
+   30.0
+  ],
+  [
+   "elip_5s~deuu",
+   "elip_5s",
+   "deuu",
+   1.0,
+   "3613e3a29a1ea133625784faa6b0edae413364ef3346b39f3f79ae96b040c2af",
+   true,
+   [
+    "icon_A3",
+    "icon_A67",
+    "icon_A67_B3",
+    "ho2"
+   ],
+   30.0
+  ],
+  [
+   "elip_5s~deuu@1.15",
+   "elip_5s",
+   "deuu",
+   1.15,
+   "ba7fa072efd71fce13222227f31a759f326f1e6a1dececdb5ef29479d94624c5",
+   true,
+   [
+    "icon_A3",
+    "icon_A67",
+    "icon_A67_B3",
+    "ho2"
+   ],
+   30.0
+  ],
+  [
+   "elip_a4@0.87",
+   "elip_a4",
+   "",
+   0.87,
+   "0265f602bf12b13e60f153485c113b5924aaf81b34585432084472fbe454ba02",
+   false,
+   [
+    "icon_A4"
+   ],
+   30.0
+  ],
+  [
+   "elip_a4",
+   "elip_a4",
+   "",
+   1.0,
+   "091e6f15fb4b14625e5247622c76bf4eb5cca0eec5275cba6b99e8dd58d085c3",
+   false,
+   [
+    "icon_A4"
+   ],
+   30.0
+  ],
+  [
+   "elip_a4@1.15",
+   "elip_a4",
+   "",
+   1.15,
+   "af40b74eda79f0130802db4fb479f8a2f5115d86b490c76357337af51e14ca6a",
+   false,
+   [
+    "icon_A4"
+   ],
+   30.0
+  ],
+  [
+   "elip_a4~deu@0.87",
+   "elip_a4",
+   "deu",
+   0.87,
+   "651f5210b62b0173c3f6edad5f1b9c59e05676551993cc6362ae96797b6d326b",
+   false,
+   [
+    "icon_A4"
+   ],
+   30.0
+  ],
+  [
+   "elip_a4~deu",
+   "elip_a4",
+   "deu",
+   1.0,
+   "e2bfc240e2eec4b3297021e4362ea98f254ca00dcf8e162a4b3f9e82b3adf9cd",
+   false,
+   [
+    "icon_A4"
+   ],
+   30.0
+  ],
+  [
+   "elip_a4~deu@1.15",
+   "elip_a4",
+   "deu",
+   1.15,
+   "5166a0b0ba7e0dc345879403e3a3ca24a4d2865e12913005252f2c97e1d4e426",
+   false,
+   [
+    "icon_A4"
+   ],
+   30.0
+  ],
+  [
+   "lissajous_a1@0.87",
+   "lissajous_a1",
+   "",
+   0.87,
+   "6fb9ef20f1c76e8a14932088b1aa234f6c7347a235e51ce846ee051a1d470736",
+   false,
+   [
+    "cam_A1"
+   ],
+   30.0
+  ],
+  [
+   "lissajous_a1",
+   "lissajous_a1",
+   "",
+   1.0,
+   "7159a3de9f812ce73325860bea4621a291217030e31af0f17592d14a5459b4a9",
+   false,
+   [
+    "cam_A1"
+   ],
+   30.0
+  ],
+  [
+   "lissajous_a1@1.15",
+   "lissajous_a1",
+   "",
+   1.15,
+   "1805427f709b60554cde5ba11ef66777a8aff5d8d4fb8d3974727a2c360cbbab",
+   false,
+   [
+    "cam_A1"
+   ],
+   30.0
+  ]
+ ]
+}
