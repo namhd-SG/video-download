@@ -138,7 +138,12 @@ def soat_va_de_lai(nguon: NguonKhung, track: list[dict], mau: np.ndarray, nen95:
     for luot in range(1, SO_LUOT + 1):
         if not sot:
             break
-        for i, g in _doc_chon(nguon, set(sot)):
+        # Ô đang đè đã phủ sạch một đỉnh ⇒ đang nằm trên logo; dời sang đỉnh khác sẽ lộ logo này (review PR #160 #2) ⇒ giữ, khung vẫn tính sót
+        doi = {i for i in sot if not (track[i].get("state") in cong.DA_CHAC
+                                      and any(do_phu(q, m.tw, m.th, track[i], W, H) >= PHU_SACH for q in dinh[i]))}
+        if not doi:
+            break
+        for i, g in _doc_chon(nguon, doi):
             e, p = track[i], sot[i][0]
             if luot == 1:
                 ok = _dat_o(e, p[0] + (m.tw - w_med) // 2, p[1] + (m.th - h_med) // 2, w_med, h_med, p[2], W, H, luot)

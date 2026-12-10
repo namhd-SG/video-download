@@ -78,3 +78,5 @@ def xu_ly_trung_vet(vet: list, uu_tien: Callable, bo_vet: Callable) -> None:
             e["state"] = TRANG_THAI_KHUNG_TRUNG
         v.khung_chan = list(v.khung_chan) + thua
         v.thong_tin["trung_khung"] = len(thua)
+        if not v.khung_render:  # mọi khung đều trùng vết cao hơn ⇒ không còn gì để đè: bỏ im cả vết (review PR #160 #3)
+            bo_vet(v)

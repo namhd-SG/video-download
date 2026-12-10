@@ -190,3 +190,20 @@ def test_ly_do_may_web_co_dong_goi_y_hoc_logo():
     js = (Path(__file__).resolve().parents[1] / "web/static/thay-logo-chung.js").read_text(encoding="utf-8")
     assert "/gợi ý học logo/" in js
 
+
+
+def test_soat_khong_doi_o_dang_phu_logo_sang_dinh_thu_hai(monkeypatch):
+    """Review PR #160 #2: khung có ô đang phủ đúng logo + một đỉnh thứ hai (logo lặp/nội dung giống) ⇒ GIỮ ô (không dời làm lộ logo),
+    khung vẫn tính sót. Đột biến "dời theo đỉnh sót bất kể ô đang phủ" ⇒ ô chạy sang đỉnh 2 ⇒ đỏ."""
+    clip, track, mau = _vet_lech(cu=set(), mat=set())
+    goc, dem = soat_de.do_toan_khung, {"i": -1}
+
+    def them_dinh(*a, **k):
+        dem["i"] += 1
+        d = goc(*a, **k)
+        return d + [(CHO[3][0], CHO[3][1], 0.95)] if dem["i"] == 10 else d
+    monkeypatch.setattr(soat_de, "do_toan_khung", them_dinh)
+    monkeypatch.setattr(soat_de, "SO_LUOT", 1)  # lượt 2 có thể dời ngược về logo cũ, che mất lỗi lượt 1 ⇒ khoá 1 lượt
+    tt = soat_de.soat_va_de_lai(clip.nguon, track, mau, 0.3)
+    assert tam_lech(track[10], clip.hop_that[10]) <= 3, track[10]
+    assert 10 in tt["sot_cuoi"]

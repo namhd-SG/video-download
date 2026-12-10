@@ -192,3 +192,14 @@ def test_logo_moi_duc_03():
     logo = (np.full((10, 10, 3), 255, np.float32), np.ones((10, 10, 1), np.float32))
     render.dan_logo_contain(frame, logo, 5, 5, 10, 10)
     assert abs(int(frame[10, 10, 0]) - round(0.3 * 255)) <= 1 and frame[0, 0, 0] == 0
+
+
+def test_s3_tang_khung_go_het_khung_thi_bo_im_ca_vet():
+    """Review PR #160 #3: vết thấp không chạm (PAD_TAM_NEN) nhưng mọi khung trùng vết cao theo `plate_pad` lớn ⇒ tầng KHUNG gỡ hết
+    khung_render ⇒ bỏ im cả vết, không để `render` với 0 khung (đột biến bỏ nhánh này ⇒ đỏ)."""
+    cao = _vet(100, 100, range(50), box_cum=3)
+    thap = _vet(100 + 40 + 2 * 4 + 1, 100, range(50), box_cum=1)
+    for e in thap.khung_render:
+        e["plate_pad"] = 200
+    duong_ong.xu_ly_trung_vet([cao, thap])
+    assert cao.trang_thai == "render" and thap.trang_thai == BO_TRUNG_VET and thap.khung_render == []
