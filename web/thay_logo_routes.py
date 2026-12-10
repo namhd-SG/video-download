@@ -659,7 +659,7 @@ def dang_ky_route_member(app: FastAPI, lay_log_db: Callable[[], object], require
 
     @app.get("/api/thay-logo/logo.png")
     def logo_mac_dinh(email: str = Depends(require_user)) -> Response:
-        p = os.path.join(os.path.dirname(hang_doi.__file__), "tai_nguyen", "logo_A2_tam_nen.png")
+        p = os.path.join(os.path.dirname(hang_doi.__file__), "tai_nguyen", "chu", "logo_chu_tran.png")  # dải chữ B (user 10/12)
         with open(p, "rb") as f:
             return Response(f.read(), media_type="image/png")
 

@@ -25,8 +25,10 @@
   // Danh sách chuỗi con được khoá bằng test (đọc thẳng duong_ong.py) — thêm lý do mới ở lõi phải thêm dòng ở đây.
   const LY_DO_MAY = [
     [/không có box mồi nào dùng được/, "Máy không tìm thấy logo cũ đủ rõ để bám theo."],
-    [/chỉ dò lại được|cụm chỉ có|vết dựng từ/,"Logo cũ chỉ hiện ở quá ít cảnh, máy chưa đủ chắc."],
+    [/chỉ dò lại được|cụm chỉ có|vết dựng từ|không dò được khung nào/,"Logo cũ chỉ hiện ở quá ít cảnh, máy chưa đủ chắc."],
+    [/cụm yếu\/trùng|máy bỏ qua/, "Máy chỉ thấy vài chỗ nghi là logo nhưng không chắc, nên chưa che."],
     [/nhảy loạn/, "Logo cũ đổi chỗ liên tục trong video, máy chưa bám theo được."],
+    [/gợi ý học logo/, "Máy đã thử che nhưng logo cũ vẫn lộ ở vài cảnh — nên thêm logo này vào thư viện để máy học."],
     [/không tách khỏi nền|không dựng được mẫu|học nhầm nội dung/, "Logo cũ mờ hoặc trong suốt, lẫn vào hình nền nên máy dễ nhận nhầm."],
     [/cổng nội dung chặn/, "Logo cũ nằm đè lên mặt người hoặc chữ, máy dừng để không che nhầm."],
     [/không được vết nào phủ/, "Máy thấy logo cũ nhưng không bám theo được qua các cảnh."],

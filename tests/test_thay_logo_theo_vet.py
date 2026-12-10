@@ -140,16 +140,16 @@ def test_dot_bien_go_chan_le_tat_thi_khung_bi_chan_lo_ra(monkeypatch):
     monkeypatch.setattr(qua_chu_mod, "GAP_MAX", -1)  # kiểm RIÊNG lớp cổng: tắt che qua chữ (có test riêng ở test_thay_logo_qua_chu.py)
     monkeypatch.setattr(duong_ong, "DE_KHI_BIET", False)  # hợp đồng KHI TẮT đè-khi-biết-chỗ; khi bật: test_thay_logo_de_khi_biet_cho.py
     clip = tao_clip(n=70)
-    monkeypatch.setattr(cong, "cong_net_la", lambda track, ti_le: False)
     monkeypatch.setattr(cong, "go_chan_theo_hinh", lambda track, net, san: 0)  # cô lập gỡ chặn lẻ: gỡ theo hình có test riêng
-    orig = cong.cong_vanh_ngang
+    orig = duong_ong.kiem_hinh_truoc_dan
 
-    def chan_oan(track, ti_le):
-        orig(track, ti_le)
+    def chan_oan(nguon, track, mau):  # cổng nội dung đã bỏ (USER-QUYET:2420) ⇒ bơm một đoạn chặn oan ngắn ngay trước các cổng
+        kq = orig(nguon, track, mau)
         for e in track:
             if e["frame"] in (30, 31) and e["state"] in cong.DA_CHAC:
                 e["state"] = cong.CHAN_VANH
-    monkeypatch.setattr(cong, "cong_vanh_ngang", chan_oan)
+        return kq
+    monkeypatch.setattr(duong_ong, "kiem_hinh_truoc_dan", chan_oan)
     _, v = _chay(clip)
     assert {30, 31} <= {e["frame"] for e in v.khung_render} and v.nhay["pct_nhay"] == 0
     monkeypatch.setattr(cong, "go_chan_le", lambda track, toi_da=None: 0)
