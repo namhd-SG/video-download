@@ -1,5 +1,6 @@
 """P0 R2: chế độ `bat` — hàm thuần `quyet_dinh_bat` (thứ tự cổng, A4 chặn bằng code) + móc trong `xu_ly()` (cho_nguoi không render/chay_loi,
 v2 tái dùng kết quả nhận). P0 CHƯA có render quỹ đạo ⇒ nhánh `render_qd` rơi v2 (trừ A4 ⇒ cho_nguoi)."""
+import itertools
 import json
 
 import pytest
@@ -13,7 +14,8 @@ from tiktok_music_downloader.thay_logo.quy_dao import quyet_dinh as qdb  # noqa:
 from tiktok_music_downloader.watermark import find_ffmpeg  # noqa: E402
 
 FFMPEG = find_ffmpeg()
-BAY, GOC, DAY = "icon_bay", "icon_goc", "nhan_day"
+BAY, GOC, DAY, CHU = "icon_bay", "icon_goc", "nhan_day", "chu_bay"
+DU4 = (BAY, GOC, DAY, CHU)
 
 
 def _best(logo="ho1", qd="ho1"):
@@ -29,17 +31,42 @@ def _q(tt, best, **kw):
 
 
 # ---- cổng A4 (thứ tự 1: trước mọi cổng khác) ----
-@pytest.mark.parametrize("da_thay", [(), (GOC,), (BAY,), (DAY,), (BAY, GOC), (BAY, DAY), (GOC, DAY)])
+@pytest.mark.parametrize("da_thay", [c for k in range(4) for c in itertools.combinations(DU4, k)])  # 15 tập con thật sự
 def test_a4_chua_du_logo_cho_nguoi(da_thay):
     r = _q("khop", A4, da_thay=da_thay, co_render_qd=True)
     assert (r.quyet_dinh, r.ly_do) == ("cho_nguoi", "a4_chua_du_logo")
+
+
+def test_a4_can_du_dung_4_vung():  # đo M1 09/12: thêm chữ mờ bay ⇒ 3 vùng cũ không còn đủ
+    assert set(qdb.CAN_DU_LOGO_A4) == set(DU4)
+    assert _q("khop", A4, da_thay=(BAY, GOC, DAY), co_render_qd=True).ly_do == "a4_chua_du_logo"
+
+
+def test_a4_du_4_vung_render_qd():
+    assert _q("khop", A4, da_thay=DU4, co_render_qd=True) == ("render_qd", "khop")
+    assert _q("khop", A4, da_thay=(*DU4, "thua"), co_render_qd=True).quyet_dinh == "render_qd"
+
+
+@pytest.mark.parametrize("tt", sorted(qdb.TRANG_THAI_A4))
+@pytest.mark.parametrize("kw", [{}, {"vet_cu": True}, {"box_tay": True}, {"mien_tay": True}, {"con_lai_giay": 1.0}, {"ngoai_le": True},
+                                {"co_render_qd": False}])
+def test_a4_khong_bao_gio_v2(tt, kw):
+    for da_thay in ((), (BAY, GOC, DAY), DU4):
+        r = _q(tt, A4, **{"co_render_qd": True, "da_thay": da_thay, **kw})
+        assert r.quyet_dinh in ("cho_nguoi", "render_qd"), (tt, kw, da_thay, r)
+        assert r.quyet_dinh == "cho_nguoi" or (tt == "khop" and da_thay == DU4 and not kw)
+
+
+def test_a4_lech_noi_dung_cho_nguoi():  # agy R1b L2
+    assert _q("lech_noi_dung", A4).ly_do == "a4_chua_du_logo"
+    assert _q("lech_noi_dung", A4, da_thay=DU4, co_render_qd=True).quyet_dinh == "cho_nguoi"
 
 
 def test_a4_nhan_theo_quy_dao_elip_a4_du_logo_khac_ten():
     assert _q("khop", _best("khac", "elip_a4")).quyet_dinh == "cho_nguoi"
 
 
-def test_a4_mien_tay_van_kiem_cho_nguoi():  # ĐP Q1 chốt (b) 04/12: làm lại khoanh tay trên A4 vẫn kiểm, chưa đủ 3 vùng ⇒ cho_nguoi
+def test_a4_mien_tay_van_kiem_cho_nguoi():  # ĐP Q1 chốt (b) 04/12: làm lại khoanh tay trên A4 vẫn kiểm, chưa đủ vùng ⇒ cho_nguoi
     r = _q("khop", A4, mien_tay=True)
     assert (r.quyet_dinh, r.ly_do) == ("cho_nguoi", "a4_chua_du_logo")
     assert _q("ngoai_allowlist", A4, mien_tay=True, box_tay=True).quyet_dinh == "cho_nguoi"
@@ -50,18 +77,14 @@ def test_a4_cong_truoc_ngan_sach_va_cac_luat_khac():
     assert (r.quyet_dinh, r.ly_do) == ("cho_nguoi", "a4_chua_du_logo")
 
 
-def test_a4_du_3_vung_van_khong_vao_bat_cho_phep_nen_khong_render_qd():
+def test_a4_khong_vao_bat_cho_phep_cong_rieng():  # A4 qua cổng đủ-vùng, không qua allowlist bật chung
     assert "icon_A4" not in qdb.BAT_CHO_PHEP
-    r = _q("khop", A4, da_thay=(BAY, GOC, DAY), co_render_qd=True)
-    assert r.quyet_dinh == "cho_nguoi" and r.ly_do != "a4_chua_du_logo"  # không v2: v2 chỉ che icon bay
 
 
-def test_a4_du_logo_qua_ngan_sach_cho_nguoi_khong_v2():
-    assert _q("khop", A4, da_thay=(BAY, GOC, DAY), con_lai_giay=1.0, co_render_qd=True).quyet_dinh == "cho_nguoi"
-
-
-def test_a4_ngoai_le_trong_nhanh_cho_nguoi():
-    assert _q("khop", A4, da_thay=(BAY, GOC, DAY), ngoai_le=True, co_render_qd=True).quyet_dinh == "cho_nguoi"
+@pytest.mark.parametrize("kw,ly_do", [({"vet_cu": True}, "vet_cu"), ({"box_tay": True}, "box_tay"), ({"mien_tay": True}, "mien_tay"),
+                                      ({"con_lai_giay": 1.0}, "qua_ngan_sach"), ({"ngoai_le": True}, "loi"), ({"co_render_qd": False}, "chua_co_render_qd")])
+def test_a4_du_logo_cac_cong_khac_cho_nguoi_khong_v2(kw, ly_do):
+    assert _q("khop", A4, **{"da_thay": DU4, "co_render_qd": True, **kw}) == ("cho_nguoi", ly_do)
 
 
 def test_a4_khong_khop_z_thap_la_v2_khong_oan_cho_nguoi():  # R2b mục 3(a)
@@ -167,7 +190,7 @@ def test_xu_ly_a4_cho_nguoi_khong_chay_loi_khong_ghi_file(clip_file, tmp_path, m
     assert (kq["trang_thai"], kq["dau_ra"]) == ("cho_nguoi", None) and "a4_chua_du_logo" in kq["ly_do"]
     assert kq["vet_bi_bo"] == [] and not (tmp_path / "ra.mp4").exists()
     v = dict(conn.execute("SELECT * FROM tl_video WHERE id=?", (kq["video_log_id"],)).fetchone())
-    assert (v["trang_thai"], v["qd_quyet_dinh"], v["qd_ly_do"], v["qd_che_do"]) == ("cho_nguoi", "cho_nguoi", "a4_chua_du_logo", "bat")
+    assert (v["trang_thai"], v["qd_quyet_dinh"], v["qd_che_do"]) == ("cho_nguoi", "cho_nguoi", "bat") and v["qd_ly_do"].startswith("a4_chua_du_logo")
     assert v["qd_trang_thai"] == "khop" and v["giay_xu_ly"] is not None and "a4_chua_du_logo" in v["loi_text"]
     assert conn.execute("SELECT count(*) FROM tl_box_moi WHERE video_id=?", (kq["video_log_id"],)).fetchone()[0] == 5
     assert cv2.imread(v["duong_dan_truoc"]) is not None and v["duong_dan_sau"] is None  # vẫn có truoc.jpg
@@ -184,7 +207,7 @@ def test_xu_ly_mien_tay_a4_van_goi_bo_nhan_va_cho_nguoi(clip_file, tmp_path, mon
     conn = nhat_ky.mo(tmp_path / "log.db")
     kq = xu_ly_video.xu_ly(str(p), clip.box_moi(khung=(5, 12, 20, 28, 35)), str(tmp_path / "ra.mp4"), conn, tmp_path / "f",
                            nguon_video="drive:a4", ffmpeg=FFMPEG, mien_tay=True)
-    assert goi == [1] and (kq["trang_thai"], kq["dau_ra"]) == ("cho_nguoi", None) and "a4_chua_du_logo" in kq["ly_do"]
+    assert goi == [1] and (kq["trang_thai"], kq["dau_ra"]) == ("cho_nguoi", None) and "mien_tay" in kq["ly_do"]
     assert not (tmp_path / "ra.mp4").exists()
 
 
