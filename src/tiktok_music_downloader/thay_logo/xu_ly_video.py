@@ -18,6 +18,7 @@ import numpy as np
 
 from . import chu_mo, nhat_ky, quy_dao, render
 from .chu_mo.bat import chay_bat as chu_bat
+from .quy_dao import a4
 from .quy_dao.anh_thu import anh_thu
 from .quy_dao.quyet_dinh import quyet_dinh_bat
 from .box_moi import BoxMoi
@@ -248,6 +249,26 @@ def _anh_thu_bong(video: str, cot_qd: dict, thu_muc: Path) -> dict:
         return {"qd_anh_thu_ly_do": f"loi: {type(e).__name__}: {e}"[:300]}
 
 
+def _ket_a4(conn, vid: int, video: str, dau_ra: str, ffmpeg: str, cot_qd: dict, boxes: list[BoxMoi], nguon, thu_muc_file: Path,
+            t0: float, *, vet_cu, mien_tay: bool) -> dict:
+    """Nhánh A4 CÁCH LY (plan 261209 L1): không lõi v2 / render v2 / đè vết v2 / nhánh chữ. `a4.xu_ly_a4` không ném; đủ 4 vùng ⇒ `render`,
+    còn lại ⇒ `cho_nguoi` không file ra. Không có vết v2 ⇒ không track/ảnh soi; ảnh trước/sau lấy khung có icon bay."""
+    giay_video = nguon.so_khung() / (nguon.fps or 30.0)
+    k = a4.xu_ly_a4(video, dau_ra, ffmpeg, cot_qd, giay_video=giay_video, ngan_sach=_con_lai_qd(giay_video, time.time() - t0),
+                    vet_cu=bool(vet_cu), box_tay=any(getattr(b, "nguon", "agy") == "tay" for b in boxes), mien_tay=mien_tay, luong=LUONG_OPENCV)
+    cot_qd.update(qd_che_do="bat", **k.cot)
+    trang_thai, ly_do = ("render", "") if k.ra else ("cho_nguoi", f"quỹ đạo (bat) giao người: {k.ly_do}")
+    cap_anh: dict = {}
+    try:
+        cap_anh = tao_cap_truoc_sau(video, k.ra, k.khung, boxes, nguon.so_khung(), Path(thu_muc_file) / str(vid)) or {}
+    except Exception as e:  # noqa: BLE001
+        log.warning("thay logo A4: không tạo được ảnh trước/sau video %s (%s): %s", vid, type(e).__name__, e)
+    ket = time.time()
+    nhat_ky.cap_nhat_video(conn, vid, trang_thai=trang_thai, ket_thuc=ket, giay_xu_ly=round(ket - t0, 1), rss_dinh_mb=_rss_dinh_mb(),
+                           loi_text=ly_do[:2000] or None, **cap_anh, **cot_qd)
+    return {"video_log_id": vid, "trang_thai": trang_thai, "dau_ra": k.ra, "ly_do": ly_do, "vet_bi_bo": [], "nhay": []}
+
+
 def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path, *, nguon_video: str,
           ffmpeg: str, job_id: int | None = None, token_agy: int | None = None, man_ket_agy: bool | None = None,
           vet_cu: list | None = None, mien_tay: bool = False) -> dict:
@@ -272,6 +293,8 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
         qd = None
         if che == "bat":  # nhận TRƯỚC (đọc video gốc, không đụng đầu ra) rồi quyết định
             cot_qd = quy_dao.danh_gia_bong(video, boxes)
+            if a4.bat_a4() and a4.la_nhanh_a4(cot_qd):  # cờ THAY_LOGO_A4 mặc định TẮT
+                return _ket_a4(conn, vid, video, dau_ra, ffmpeg, cot_qd, boxes, nguon, thu_muc_file, t0, vet_cu=vet_cu, mien_tay=mien_tay)
             qd, best = _quyet_dinh_bat(cot_qd, boxes, giay_video=nguon.so_khung() / (nguon.fps or 30.0), da_qua=time.time() - t0,
                                  vet_cu=vet_cu, mien_tay=mien_tay)
             cot_qd.update(qd_che_do=che, qd_quyet_dinh=qd.quyet_dinh, qd_ly_do=qd.ly_do)

@@ -117,7 +117,7 @@ def phien_ban_thuat_toan() -> str:
     bảng/mẫu logo là đổi phiên bản, không cần git trên máy chạy."""
     h = hashlib.sha256()
     goc = Path(__file__).resolve().parent
-    tep = sorted(goc.rglob("*.py")) + sorted(p for thu in ("quy_dao", "quy_dao/render", "chu") for p in (goc / "tai_nguyen" / thu).glob("*")
+    tep = sorted(goc.rglob("*.py")) + sorted(p for thu in ("quy_dao", "quy_dao/render", "quy_dao/a4", "chu") for p in (goc / "tai_nguyen" / thu).glob("*")
                                              if p.suffix in (".json", ".npz", ".png"))  # bỏ .DS_Store…; render/ = bd_*.npz, LOGO_vuong.png, k_ho1.json, MANIFEST
     for p in tep:
         h.update(p.relative_to(goc).as_posix().encode() + b"\0" + p.read_bytes())
