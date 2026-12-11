@@ -80,6 +80,15 @@ def ti_le_vanh(g: np.ndarray, e: dict) -> float:
     return float(np.concatenate(parts).mean()) if parts else 0.0
 
 
+def nguong_theo_video(v, san: float, k_mad: float) -> float:
+    """max(sàn, trung vị + K × MAD) của các tỉ lệ `v` (rỗng ⇒ sàn). Thuần — `soat_de` dùng lại cho khung vừa dời chỗ."""
+    v = np.asarray(v, dtype=np.float64)
+    if not v.size:
+        return san
+    med = float(np.median(v))
+    return max(san, med + k_mad * (float(np.median(np.abs(v - med))) + 1e-4))
+
+
 def _chan_theo_video(track: list[dict], ti_le: dict[int, float], san: float, k_mad: float, trang_thai: str,
                      mien=lambda e: False) -> float | None:
     """Ngưỡng theo VIDEO = max(sàn, trung vị + K × MAD) trên các khung chắc; vượt ⇒ chặn. Trả trung vị (None nếu không có)."""
@@ -87,7 +96,7 @@ def _chan_theo_video(track: list[dict], ti_le: dict[int, float], san: float, k_m
     if not v.size:
         return None
     med = float(np.median(v))
-    nguong = max(san, med + k_mad * (float(np.median(np.abs(v - med))) + 1e-4))
+    nguong = nguong_theo_video(v, san, k_mad)
     for e in track:  # khung `mien` vẫn VÀO thống kê ngưỡng nhưng không bị chặn — bỏ khỏi thống kê làm trung vị video tụt và chặn oan
         # khung khác (đo kq16: v17 k470 detected → hidden_ring)
         if e.get("state") in DA_CHAC and ti_le.get(e["frame"], 0.0) > nguong and not mien(e):

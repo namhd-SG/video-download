@@ -2,7 +2,8 @@
 
 Chép từ skill của user `logo-replacer/scripts/replace_logo.py` (user cho chép, `plan.md` §0): `temporal_fill`, `paste`, cửa sổ
 khung trượt, ống ffmpeg giữ nguyên tiếng. Bỏ các nhánh không dùng (xoay, keyframe tay, các kiểu fill khác).
-Logo mặc định = A2 "chữ trên tấm nền mờ" (USER CHỐT 08/10 14:27), co giãn 'contain' vào box nới `plate_pad` px.
+Logo ngang mặc định = B "chữ trần" không tấm nền (USER CHỐT 10/12 18:2x, thay A2 "chữ trên tấm nền mờ" của 08/10), co giãn
+'contain' vào box nới `plate_pad` px.
 Video gốc KHÔNG bị đụng: luôn ghi ra file mới.
 """
 from __future__ import annotations
@@ -13,7 +14,10 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-LOGO_A2 = Path(__file__).resolve().parent / "tai_nguyen" / "logo_A2_tam_nen.png"
+LOGO_A2 = Path(__file__).resolve().parent / "tai_nguyen" / "logo_A2_tam_nen.png"  # bản cũ (A), giữ để so/hoàn
+# Dải chữ ngang: user chọn B (chữ trần, không tấm nền) sau A/B 10/12 — cùng tệp nhánh che chữ (chu_mo/go_chu.py) dùng.
+LOGO_CHU_TRAN = Path(__file__).resolve().parent / "tai_nguyen" / "chu" / "logo_chu_tran.png"
+LOGO_NGANG = LOGO_CHU_TRAN
 # Ô gần vuông (logo cũ là icon app, vd job 21 v153 icon 101×99): logo A2 ngang ~4,4:1 co vừa ô chỉ còn vạch mỏng ⇒ dùng logo vuông
 # (cùng tệp nhánh quỹ đạo nhóm icon dùng). w/h ≤ TI_LE_VUONG_MAX tính trên box gốc, chưa nới tấm nền.
 LOGO_VUONG = Path(__file__).resolve().parent / "tai_nguyen" / "quy_dao" / "render" / "LOGO_vuong.png"
@@ -24,7 +28,7 @@ CUA_SO_THOI_GIAN, DUNG_SAI_TINH = 45, 4.0
 RAM_CUA_SO = 5e8  # trần bộ đệm khung (byte); mini chạy chung lane tải ⇒ nửa mức 1GB của skill
 
 
-def doc_logo(duong_dan: Path = LOGO_A2) -> tuple[np.ndarray, np.ndarray]:
+def doc_logo(duong_dan: Path = LOGO_NGANG) -> tuple[np.ndarray, np.ndarray]:
     """PNG RGBA ⇒ (bgr float32, alpha float32 [0,1] HxWx1), cắt viền trong suốt."""
     img = cv2.imread(str(duong_dan), cv2.IMREAD_UNCHANGED)
     if img is None or img.ndim != 3 or img.shape[2] != 4:
@@ -35,9 +39,15 @@ def doc_logo(duong_dan: Path = LOGO_A2) -> tuple[np.ndarray, np.ndarray]:
     return img[:, :, :3].astype(np.float32), (img[:, :, 3:4].astype(np.float32) / 255.0)
 
 
-def dan_logo_contain(frame: np.ndarray, logo: tuple[np.ndarray, np.ndarray], x: int, y: int, w: int, h: int) -> None:
-    """Co logo vừa khít trong (x, y, w, h) giữ tỉ lệ, căn giữa, trộn alpha. Phần tràn khỏi khung hình bị cắt."""
+# Độ đục logo mới (S4, user 10/12: đè logo mờ 0,3 lên chỗ logo cũ đã gỡ): alpha của tệp logo × DUC_LOGO.
+DUC_LOGO = 0.3
+
+
+def dan_logo_contain(frame: np.ndarray, logo: tuple[np.ndarray, np.ndarray], x: int, y: int, w: int, h: int,
+                     duc: float = DUC_LOGO) -> None:
+    """Co logo vừa khít trong (x, y, w, h) giữ tỉ lệ, căn giữa, trộn alpha × `duc`. Phần tràn khỏi khung hình bị cắt."""
     bgr, a = logo
+    a = a * duc
     s = min(w / bgr.shape[1], h / bgr.shape[0])
     lw, lh = max(1, round(bgr.shape[1] * s)), max(1, round(bgr.shape[0] * s))
     interp = cv2.INTER_AREA if lw < bgr.shape[1] else cv2.INTER_CUBIC
@@ -149,7 +159,7 @@ def render_video(video: str, khung_render: dict[int, list[dict]], dau_ra: str, f
     """Ghi `dau_ra` (H.264 + tiếng gốc copy). Khung không có trong `khung_render` giữ nguyên từng điểm ảnh trước mã hoá.
     `khung_chan` = khung còn watermark thật nhưng KHÔNG thay (bị cổng nội dung chặn): chỉ để loại khỏi nguồn tô lấp của khung khác
     (nguồn nền không được mang watermark theo track). Trả số đếm cho nhật ký. ffmpeg lỗi ⇒ RuntimeError."""
-    # truyền `logo` ⇒ dùng cho mọi box (giữ hành vi cũ); không truyền ⇒ chọn theo hình box: A2 ngang hoặc logo vuông
+    # truyền `logo` ⇒ dùng cho mọi box (giữ hành vi cũ); không truyền ⇒ chọn theo hình box: chữ trần ngang hoặc logo vuông
     logo_ngang = logo or doc_logo()
     logo_vuong = logo or doc_logo(LOGO_VUONG)
     cap = cv2.VideoCapture(video)

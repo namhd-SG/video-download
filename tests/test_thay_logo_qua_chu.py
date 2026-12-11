@@ -21,33 +21,19 @@ def _vet(clip):
     return kq.vet[0]
 
 
-def test_phu_de_ngan_giua_hai_khung_che_duoc_che_qua_chu_dung_cho_logo():
+@pytest.mark.parametrize("gap_max, de_khi_biet", [(None, True), (-1, True), (-1, False), (5, False)])
+def test_phu_de_khong_con_chan_khung_phu_de_duoc_de_dung_cho_logo(monkeypatch, gap_max, de_khi_biet):
+    """Hợp đồng sửa-4-lỗi (USER-QUYET 09/12 :2420 "dán lên người hoặc phụ đề ko quan trọng, logo thì chắc chắn phải đè"): bỏ lọc/cổng
+    phụ đề ⇒ khung phụ đề được DÒ THẲNG và đè đúng chỗ logo, không cần che-qua-chữ hay đè-khi-biết-chỗ — kể cả khi tắt cả hai
+    (trước đây tắt ⇒ phụ đề lộ). Đột biến bật lại cổng phụ đề ⇒ khung phụ đề rơi khỏi khung_render ⇒ đỏ."""
+    if gap_max is not None:
+        monkeypatch.setattr(qua_chu, "GAP_MAX", gap_max)
+    monkeypatch.setattr(duong_ong, "DE_KHI_BIET", de_khi_biet)
     clip = tao_clip(phu_de_vien_den=PHU_DE)
     v = _vet(clip)
     by = {e["frame"]: e for e in v.khung_render}
-    box = {b.khung + d for b in clip.box_moi() for d in (-1, 0, 1)}
-    che = [k for k in PHU_DE if k not in box]
-    assert che and all(k in by and by[k].get("qua_chu") and by[k].get("de_chu") for k in che)
-    assert all(tam_lech(by[k], clip.hop_that[k]) <= 12 for k in che)
-    tai_box = [k for k in PHU_DE if k in box]
-    assert tai_box and all(k in by and by[k]["plate_pad"] == cong.PAD_CHAT for k in tai_box)  # khung box mồi ±1 gỡ tại chỗ, tấm nền hẹp
-    assert v.dem_chan["qua_chu"]["noi"] >= len(che)
-
-
-def test_dot_bien_tat_che_qua_chu_thi_phu_de_lo_lai(monkeypatch):
-    monkeypatch.setattr(qua_chu, "GAP_MAX", -1)
-    monkeypatch.setattr(duong_ong, "DE_KHI_BIET", False)  # hợp đồng KHI TẮT đè-khi-biết-chỗ; khi bật: test_thay_logo_de_khi_biet_cho.py
-    clip = tao_clip(phu_de_vien_den=PHU_DE)
-    v = _vet(clip)
-    assert not {e["frame"] for e in v.khung_render} & set(PHU_DE)
-
-
-def test_doan_chan_dai_hon_gap_max_van_bi_chan(monkeypatch):
-    monkeypatch.setattr(qua_chu, "GAP_MAX", 5)  # phụ đề 10 khung > trần ⇒ coi như nội dung dài, cổng giữ chặn
-    monkeypatch.setattr(duong_ong, "DE_KHI_BIET", False)  # hợp đồng KHI TẮT đè-khi-biết-chỗ; khi bật: test_thay_logo_de_khi_biet_cho.py
-    clip = tao_clip(phu_de_vien_den=PHU_DE)
-    v = _vet(clip)
-    assert not {e["frame"] for e in v.khung_render} & set(PHU_DE)
+    assert set(PHU_DE) <= set(by), "khung phụ đề phải được đè"
+    assert max(tam_lech(by[k], clip.hop_that[k]) for k in PHU_DE) <= 3
 
 
 def _track(clip, chan, state=cong.CHAN_PHU_DE, co_vi_tri=False):

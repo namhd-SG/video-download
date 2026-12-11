@@ -103,3 +103,13 @@ def test_dan_logo_vuong_vao_o_vuong_phu_kin_hon_a2():
         return (f.sum(axis=2) > 0).mean() * 120 * 120 / (100 * 100)
     assert phu(render.doc_logo(render.LOGO_VUONG)) >= 0.6
     assert phu(render.doc_logo()) < 0.3
+
+
+def test_logo_ngang_mac_dinh_la_chu_tran_b():
+    """User chọn B 10/12 18:2x: dải chữ ngang = chữ trần (không tấm nền) — tệp chung với nhánh che chữ; ảnh logo trên web cùng tệp."""
+    assert render.LOGO_NGANG == render.LOGO_CHU_TRAN and render.LOGO_CHU_TRAN.is_file()
+    bgr, a = render.doc_logo()
+    b2, a2 = render.doc_logo(render.LOGO_CHU_TRAN)
+    assert bgr.shape == b2.shape and np.array_equal(a, a2)
+    # chữ trần: phần lớn trong suốt (đo 31% điểm có alpha); tấm nền mờ A2 phủ gần kín (đo 98%)
+    assert (a > 0.05).mean() < 0.5 < (render.doc_logo(render.LOGO_A2)[1] > 0.05).mean()

@@ -100,11 +100,10 @@ def test_khung_do_that_bi_cong_noi_dung_chan_de_lai_ke_ca_duoi_san():
     assert cong.de_khi_biet_cho(t) == 1 and t[-1]["state"] == "detected"
 
 
-def test_hop_dong_bat_khung_phu_de_biet_cho_duoc_de_dung_cho(monkeypatch):
-    """Hợp đồng KHI BẬT (mặc định) — user thay bất biến "không bao giờ đè lên phụ đề" cho ca máy BIẾT chỗ logo:
-    USER-QUYET 16/10 11:29 "đề lên chữ dc mà đừng sợ"; 21/10 16:32 "đè lên gì cung dc".
-    Clip tổng hợp có phụ đề viền đen chạy qua box: bật ⇒ khung phụ đề được đè, ĐÚNG chỗ logo thật (lệch tâm ≤ 3 px);
-    tắt ⇒ không khung phụ đề nào được đè (đối chứng cùng clip)."""
+def test_hop_dong_khung_phu_de_duoc_de_dung_cho_bat_hay_tat(monkeypatch):
+    """Hợp đồng sửa-4-lỗi: cổng phụ đề đã bỏ (USER-QUYET 09/12 :2420, nối tiếp 16/10 11:29 "đề lên chữ dc mà đừng sợ", 21/10 16:32
+    "đè lên gì cung dc") ⇒ khung phụ đề được dò thẳng và đè ĐÚNG chỗ logo thật (lệch tâm ≤ 3 px) dù DE_KHI_BIET bật hay tắt; đè-khi-
+    biết-chỗ chỉ còn tác dụng với khung bị cổng khác chặn (các test đơn vị `de_khi_biet_cho` ở trên)."""
     import pytest
     pytest.importorskip("cv2", reason="lõi thay logo cần opencv-python-headless")
     from thay_logo_tong_hop import tam_lech, tao_clip
@@ -119,11 +118,10 @@ def test_hop_dong_bat_khung_phu_de_biet_cho_duoc_de_dung_cho(monkeypatch):
         assert len(kq.vet) == 1 and kq.vet[0].trang_thai == "render"
         return clip, [e for e in kq.vet[0].khung_render if e["frame"] in clip.khung_phu_de]
 
-    clip, khung = de(True)
-    assert khung, "bật: khung phụ đề mà biết chỗ logo phải được đè"
-    assert max(tam_lech(e, clip.hop_that[e["frame"]]) for e in khung) <= 3
-    assert all(e.get("de_khi_biet") for e in khung)
-    assert de(False)[1] == []
+    for bat in (True, False):
+        clip, khung = de(bat)
+        assert {e["frame"] for e in khung} == set(clip.khung_phu_de), f"DE_KHI_BIET={bat}: mọi khung phụ đề phải được đè"
+        assert max(tam_lech(e, clip.hop_that[e["frame"]]) for e in khung) <= 3
 
 
 def test_vet_khong_qua_cong_khop_thi_khong_de(monkeypatch):

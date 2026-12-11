@@ -25,15 +25,13 @@ CHU_KY_SU = re.compile(r"box|agy|khung|vết|cụm|NCC|mồi", re.I)
 # nhắc sửa bảng LY_DO_MAY ở thay-logo-chung.js thay vì để lý do mới lặng lẽ rơi về câu mặc định.
 LY_DO_LOI = [
     "không có box mồi nào dùng được",
-    "chỉ dò lại được 1 khung ngoài khung mồi",
+    duong_ong.LY_DO_KHONG_DO_DUOC,
     "vết nhảy loạn (",
-    "không tách khỏi nền nhiễu của video",
     "không dựng được mẫu từ box mồi",
     "vết không khớp box mồi (mẫu có thể học nhầm nội dung)",
     "mọi khung đều bị cổng nội dung chặn",
-    duong_ong.LY_DO_HAT_GIONG_NHO.format(n=2),
-    duong_ong.LY_DO_VONG_HAI,
-    "cụm chỉ có 1 box, dưới ngưỡng",
+    duong_ong.LY_DO_CUM_YEU,
+    "vết đủ điều kiện render (cụm yếu/trùng)",
 ]
 
 
@@ -55,7 +53,7 @@ def _anh_jpg(r):
 def test_bang_ly_do_khop_ma_loi_va_moi_ly_do_co_loi_thuong(may_chu, trinh_duyet, monkeypatch):
     """Mọi lý do lõi ⇒ một câu thường riêng (không rơi về mặc định, không có chữ kỹ thuật); chuỗi lạ ⇒ câu mặc định; rỗng ⇒ không hiện.
     ĐỘT BIẾN: xoá một dòng trong LY_DO_MAY ⇒ ĐỎ."""
-    for mau in LY_DO_LOI[:7] + ["cụm chỉ có"]:
+    for mau in LY_DO_LOI:
         assert mau.split(" (")[0].split(" 1 ")[0] in GOC, f"lõi không còn chuỗi {mau!r}: sửa LY_DO_MAY"
     p = _trang_gia(trinh_duyet, may_chu, monkeypatch, lambda r: _tra_json(r, _danh_sach([])))
     p.goto(f"{may_chu}/thay-logo-cu.html")

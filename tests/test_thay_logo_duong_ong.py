@@ -34,40 +34,29 @@ def test_watermark_chu_troi_duoc_dinh_vi_va_render_dung_cho():
     assert max(tam_lech(e, clip.hop_that[e["frame"]]) for e in v.khung_render) <= 3
 
 
-def test_hat_giong_hai_box_van_thanh_vet_dung_cho_nhung_cho_nguoi_duyet():
-    """Cụm 1–2 box (trước đây vứt theo MIN_BOX=3) là HẠT GIỐNG: dựng mẫu từ box có, dò các khung còn lại — vết hiện cho người duyệt.
-    Nhưng KHÔNG tự render: mẫu 1–2 crop có thể là nền (dán sai chỗ tệ hơn sót, ĐP 14/10)."""
+def test_cum_hai_box_tu_render_cum_mot_box_troi_bi_bo_im():
+    """USER-QUYET:2411/:2421 bỏ cổng ≥3 ô: cụm 2 box tự render đúng chỗ. Cụm 1 box mà vết TRÔI (không đứng yên) ⇒ rào S1 bỏ im
+    (`bo_cum_yeu`: không đè, không chặn video, `khung_chan=[]`); video 0 vết render ⇒ `cho_nguoi` có lý do đọc được."""
     clip = tao_clip()
-    for khung in ((5, 15), (30,)):
-        # box vẽ tay vẫn được dò đầy đủ (hạt giống agy nhỏ thì bỏ dò, xem test_hat_giong_agy_nho_khong_dung_tim_kiem_day_du)
-        kq = duong_ong.xu_ly_video(clip.nguon, clip.box_moi(khung=khung, nguon="tay"))
-        assert kq.trang_thai == "cho_nguoi" and len(kq.vet) == 1, khung
-        v = kq.vet[0]
-        assert v.khung_render == [] and f"{len(khung)} box" in v.ly_do
-        dinh = [e for e in v.track if "x" in e]
-        assert len(dinh) >= 50
-        assert max(tam_lech(e, clip.hop_that[e["frame"]]) for e in dinh) <= 3
+    kq = duong_ong.xu_ly_video(clip.nguon, clip.box_moi(khung=(5, 15), nguon="tay"))
+    v = kq.vet[0]
+    assert kq.trang_thai == "render" and v.trang_thai == "render" and len(v.khung_render) >= 50
+    assert max(tam_lech(e, clip.hop_that[e["frame"]]) for e in v.khung_render) <= 3
+    kq = duong_ong.xu_ly_video(clip.nguon, clip.box_moi(khung=(30,), nguon="tay"))
+    v = kq.vet[0]
+    assert v.trang_thai == duong_ong.BO_CUM_YEU and v.khung_render == [] and v.khung_chan == []
+    assert kq.trang_thai == "cho_nguoi" and kq.vet_bi_bo == [] and kq.ly_do.startswith("0/1 vết đủ điều kiện render")
+    assert duong_ong.LY_DO_CUM_YEU in kq.ly_do
 
 
-def test_dot_bien_bo_hat_giong_thi_cum_nho_bi_bo(monkeypatch):
-    """Gỡ hạt giống (đòi ≥3 box như MIN_BOX cũ) ⇒ cụm 2 box KHÔNG thành vết, và video báo chờ người kèm lý do (không im lặng)."""
-    monkeypatch.setattr(duong_ong, "BOX_TOI_THIEU_HAT_GIONG", 3)
-    clip = tao_clip()
-    kq = duong_ong.xu_ly_video(clip.nguon, clip.box_moi(khung=(5, 15)))
-    assert kq.trang_thai == "cho_nguoi" and kq.vet[0].khung_render == [] and "hạt giống" in kq.ly_do
-
-
-def test_cum_gia_khong_thanh_vet_va_video_cho_nguoi_co_ly_do():
-    """Một watermark thật + một box agy gọi nhầm nội dung: vết thật vẫn dựng, cụm giả KHÔNG biến mất mà nằm trong `vet_bi_bo`,
-    video KHÔNG `render` im lặng (lỗ của ca 03_9: ≥1 vết render ⇒ cả video render)."""
+def test_cum_gia_mot_box_bi_bo_im_video_van_render():
+    """Một watermark thật + một box agy gọi nhầm nội dung (1 box): cụm giả KHÔNG biến mất — nằm trong `vet_bo_qua` (`bo_cum_yeu`), không
+    dán logo, không chặn video (R4a S1/S2: 1-box trượt ⇒ bỏ im)."""
     clip = tao_clip()
     kq = duong_ong.xu_ly_video(clip.nguon, clip.box_moi(cum=1) + [clip.box_gia(cum=2)])
-    assert [v.trang_thai for v in kq.vet].count("render") == 1 and len(kq.vet) == 2
-    assert kq.trang_thai == "cho_nguoi"
-    bo = kq.vet_bi_bo
-    # 08/12: hạt giống nhỏ được DÒ lại (vết đứng yên được tự thay) ⇒ cụm giả rơi ở cổng bằng chứng, vẫn không render
-    assert len(bo) == 1 and bo[0]["nhan"] == "cụm 2" and bo[0]["trang_thai"] == "cho_nguoi"
-    assert "cụm 2" in kq.ly_do
+    assert [v.trang_thai for v in kq.vet] == ["render", duong_ong.BO_CUM_YEU]
+    assert kq.trang_thai == "render" and kq.vet_bi_bo == [] and kq.ly_do == ""
+    assert [b["nhan"] for b in kq.vet_bo_qua] == ["cụm 2"] and kq.vet[1].khung_render == [] and kq.vet[1].khung_chan == []
 
 
 def test_chi_cum_gia_thi_khong_co_khung_nao_duoc_render():
@@ -179,59 +168,18 @@ def test_cong_khop_o_bi_chan_khong_phai_bang_chung_thi_la_vang(o):
 
 # --- Lớp: bộ lọc ứng viên phụ đề trong C (chữ trắng viền đen) ---
 
-def test_phu_de_vien_den_khong_bao_gio_duoc_render(monkeypatch):
-    monkeypatch.setattr(qua_chu_mod, "GAP_MAX", -1)  # kiểm RIÊNG lớp cổng: tắt che qua chữ (có test riêng ở test_thay_logo_qua_chu.py)
-    monkeypatch.setattr(duong_ong, "DE_KHI_BIET", False)  # hợp đồng KHI TẮT đè-khi-biết-chỗ; khi bật: test_thay_logo_de_khi_biet_cho.py
+def test_logo_de_len_phu_de_vien_den():
+    """USER-QUYET:2420: "dán lên người hoặc phụ đề không quan trọng, logo thì chắc chắn phải đè" ⇒ khung có phụ đề viền đen đè lên
+    logo VẪN được thay (không cổng/lọc phụ đề nào chặn)."""
     clip = tao_clip(phu_de_vien_den=range(20, 30))
-    v = _vet(clip)
-    assert v.trang_thai == "render"
-    assert not {e["frame"] for e in v.khung_render} & clip.khung_phu_de
-
-
-def test_dot_bien_bo_ca_ba_lop_phu_de_thi_phu_de_vien_den_lot(monkeypatch):
-    """Phụ đề viền đen bị BỐN lớp chồng nhau chặn: bộ lọc ứng viên của C, cổng phụ đề cũ (cùng hàm/pad/ngưỡng với bộ lọc ⇒
-    nhánh 'bỏ khung' của nó chỉ kích hoạt khi bộ lọc đã mất), cổng vành ngang (chữ tràn ngang) và cổng nét lạ. Gỡ cả bốn mới lọt."""
-    clip = tao_clip(phu_de_vien_den=range(20, 30))
-    monkeypatch.setattr(dinh_vi_mod, "NGUONG_PHU_DE_UNG_VIEN", 2.0)
-    monkeypatch.setattr(cong, "PHU_DE_TI_LE", 2.0)
-    monkeypatch.setattr(cong, "cong_vanh_ngang", lambda track, ti_le: None)
-    monkeypatch.setattr(cong, "cong_net_la", lambda track, ti_le: False)
     v = _vet(clip)
     assert {e["frame"] for e in v.khung_render} & clip.khung_phu_de
 
 
-@pytest.mark.parametrize("go_lop", ["loc_ung_vien", "cong_cu", "vanh", "net_la"])
-def test_dot_bien_bo_mot_lop_phu_de_vien_den_van_bi_chan(monkeypatch, go_lop):
-    monkeypatch.setattr(qua_chu_mod, "GAP_MAX", -1)  # kiểm RIÊNG lớp cổng: tắt che qua chữ (có test riêng ở test_thay_logo_qua_chu.py)
-    monkeypatch.setattr(duong_ong, "DE_KHI_BIET", False)  # hợp đồng KHI TẮT đè-khi-biết-chỗ; khi bật: test_thay_logo_de_khi_biet_cho.py
-    clip = tao_clip(phu_de_vien_den=range(20, 30))
-    if go_lop == "loc_ung_vien":
-        monkeypatch.setattr(dinh_vi_mod, "NGUONG_PHU_DE_UNG_VIEN", 2.0)
-    elif go_lop == "cong_cu":
-        monkeypatch.setattr(cong, "PHU_DE_TI_LE", 2.0)
-    elif go_lop == "vanh":
-        monkeypatch.setattr(cong, "cong_vanh_ngang", lambda track, ti_le: None)
-    else:
-        monkeypatch.setattr(cong, "cong_net_la", lambda track, ti_le: False)
-    v = _vet(clip)
-    assert not {e["frame"] for e in v.khung_render} & clip.khung_phu_de
-
-
 # --- Lớp: cổng vành ngang (phụ đề trắng BÓNG MỜ, không viền đen — lỗ Test 02 _3) ---
 
-def test_phu_de_bong_mo_bi_cong_vanh_ngang_chan(monkeypatch):
-    monkeypatch.setattr(qua_chu_mod, "GAP_MAX", -1)  # kiểm RIÊNG lớp cổng: tắt che qua chữ (có test riêng ở test_thay_logo_qua_chu.py)
-    monkeypatch.setattr(duong_ong, "DE_KHI_BIET", False)  # hợp đồng KHI TẮT đè-khi-biết-chỗ; khi bật: test_thay_logo_de_khi_biet_cho.py
+def test_logo_de_len_phu_de_bong_mo():
     clip = tao_clip(phu_de_bong_mo=range(20, 30))
-    v = _vet(clip)
-    assert v.dem_chan[cong.CHAN_VANH] > 0
-    assert not {e["frame"] for e in v.khung_render} & clip.khung_phu_de
-
-
-def test_dot_bien_bo_cong_vanh_ngang_va_net_la_thi_phu_de_bong_mo_lot(monkeypatch):
-    clip = tao_clip(phu_de_bong_mo=range(20, 30))
-    monkeypatch.setattr(cong, "cong_vanh_ngang", lambda track, ti_le: None)
-    monkeypatch.setattr(cong, "cong_net_la", lambda track, ti_le: False)
     v = _vet(clip)
     assert {e["frame"] for e in v.khung_render} & clip.khung_phu_de
 
@@ -244,14 +192,6 @@ def test_icon_dac_tuong_phan_cao_van_duoc_render():
     assert v.trang_thai == "render" and v.dem_chan[cong.CHAN_TUONG_PHAN] == 0
 
 
-def test_dot_bien_nguong_tuong_phan_co_dinh_65_giet_icon_dac(monkeypatch):
-    clip = tao_clip(icon_dac=True)
-    monkeypatch.setattr(cong, "nguong_tuong_phan", lambda tcon: 65.0)
-    monkeypatch.setattr(cong, "go_chan_theo_hinh", lambda track, net, san: 0)  # cô lập ngưỡng học: gỡ theo hình có test riêng
-    v = _vet(clip)
-    assert v.khung_render == []
-
-
 def test_icon_trang_tren_nen_den_duoc_render_nho_tat_loc_phu_de_khi_mau_giong_phu_de():
     """Nét >215 sát nền <45 trùng định nghĩa 'phụ đề' của bộ lọc ứng viên + cổng phụ đề. Trước đây watermark trắng-trên-đen bị loại
     hết (an toàn nhưng vô ích: Helixa, v30 của Test 03). Nay mẫu CHÍNH NÓ giống phụ đề ⇒ lọc/cổng phụ đề không phân định được ⇒ tắt
@@ -262,65 +202,7 @@ def test_icon_trang_tren_nen_den_duoc_render_nho_tat_loc_phu_de_khi_mau_giong_ph
     assert max(tam_lech(e, clip.hop_that[e["frame"]]) for e in v.khung_render) <= 3
 
 
-def test_dot_bien_khong_tat_loc_phu_de_cho_mau_giong_phu_de_thi_icon_trang_den_mat(monkeypatch):
-    monkeypatch.setattr(duong_ong, "mau_giong_phu_de", lambda mau: False)
-    v = _vet(tao_clip(icon_dac=True, icon_nen=20.0, icon_tam=240.0))
-    assert v.khung_render == []
-
-
 # --- Lớp: cổng tương phản chặn nội dung tương phản cao nằm trong box ---
-
-def test_cong_tuong_phan_chan_noi_dung_dam_trong_box(monkeypatch):
-    monkeypatch.setattr(qua_chu_mod, "GAP_MAX", -1)  # kiểm RIÊNG lớp cổng: tắt che qua chữ (có test riêng ở test_thay_logo_qua_chu.py)
-    monkeypatch.setattr(duong_ong, "DE_KHI_BIET", False)  # hợp đồng KHI TẮT; khi bật: test_noi_dung_dam_co_diem_khi_bat_… ngay dưới
-    clip = tao_clip()
-    mau = mau_mod.dung_mau_sach(clip.nguon, clip.box_moi()[0], clip.box_moi())
-    mask, _ = mau_mod.mat_na_va_tuong_phan(mau)
-    khung_dam = set(range(30, 36))
-    for i in khung_dam:  # cùng hình chữ nhưng ĐẶC, tương phản mạnh (kiểu tên thương hiệu trong UI app, không phải watermark mờ)
-        x, y, w, h = clip.hop_that[i]
-        mk = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST) > 0
-        vung = clip.nguon.doc(i)[y:y + h, x:x + w]
-        vung[mk], vung[~mk] = 250, 20
-    track = [{"frame": i, "x": x, "y": y, "w": w, "h": h, "state": "detected"}
-             for i, (x, y, w, h) in enumerate(clip.hop_that)]
-    kq = duong_ong.ap_moi_cong(clip.nguon, [dict(e) for e in track], mau, clip.box_moi())
-    assert not {e["frame"] for e in kq.khung_render} & khung_dam
-    monkeypatch.setattr(cong, "cong_tuong_phan", lambda g, e, mask, nguong: None)
-    monkeypatch.setattr(cong, "cong_phu_de", lambda g, e: None)
-    monkeypatch.setattr(cong, "cong_net_la", lambda track, ti_le: False)
-    kq = duong_ong.ap_moi_cong(clip.nguon, [dict(e) for e in track], mau, clip.box_moi())
-    assert {e["frame"] for e in kq.khung_render} & khung_dam
-
-
-def test_noi_dung_dam_co_diem_khi_bat_thi_de_lai_dung_cho(monkeypatch):
-    """Cùng clip, track CÓ điểm dò thật (bản trên không có score nên đè-khi-biết-chỗ không có neo, xanh vì fixture): bật ⇒ khung
-    đặc bị cổng NỘI DUNG chặn (đo: chính cổng phụ đề bắt trước) mà biết chỗ được đè lại, đúng box thật; tắt ⇒ giữ chặn.
-    Luật user 16/10 + 21/10 (xem đầu file)."""
-    monkeypatch.setattr(qua_chu_mod, "GAP_MAX", -1)
-    clip = tao_clip()
-    mau = mau_mod.dung_mau_sach(clip.nguon, clip.box_moi()[0], clip.box_moi())
-    mask, _ = mau_mod.mat_na_va_tuong_phan(mau)
-    khung_dam = set(range(30, 36))
-    for i in khung_dam:
-        x, y, w, h = clip.hop_that[i]
-        mk = cv2.resize(mask, (w, h), interpolation=cv2.INTER_NEAREST) > 0
-        vung = clip.nguon.doc(i)[y:y + h, x:x + w]
-        vung[mk], vung[~mk] = 250, 20
-    track = [{"frame": i, "x": x, "y": y, "w": w, "h": h, "state": "detected", "score": 0.9}
-             for i, (x, y, w, h) in enumerate(clip.hop_that)]
-
-    def chay(bat):
-        monkeypatch.setattr(duong_ong, "DE_KHI_BIET", bat)
-        return duong_ong.ap_moi_cong(clip.nguon, [dict(e) for e in track], mau, clip.box_moi())
-    tat = chay(False)
-    assert all(e["state"] in cong.CAC_CONG_NOI_DUNG for e in tat.track if e["frame"] in khung_dam)
-    assert not {e["frame"] for e in tat.khung_render} & khung_dam
-    bat = chay(True)
-    de = [e for e in bat.khung_render if e["frame"] in khung_dam]
-    assert de and all(e.get("de_khi_biet") for e in de)
-    assert max(tam_lech(e, clip.hop_that[e["frame"]]) for e in de) <= 3
-
 
 # --- Lớp: cổng khớp box mồi (mẫu sai tự nhất quán) ---
 
@@ -366,23 +248,10 @@ def test_tu_hoc_tu_choi_mau_moi_lech_mau_cu(monkeypatch):
 
 # --- Lớp: cổng NÉT LẠ (§5c.2) — khối chữ nằm GỌN trong box mà C vẫn "chắc" ---
 
-def test_khoi_chu_trong_box_bi_cong_net_la_chan(monkeypatch):
-    monkeypatch.setattr(qua_chu_mod, "GAP_MAX", -1)  # kiểm RIÊNG lớp cổng: tắt che qua chữ (có test riêng ở test_thay_logo_qua_chu.py)
-    monkeypatch.setattr(duong_ong, "DE_KHI_BIET", False)  # hợp đồng KHI TẮT đè-khi-biết-chỗ; khi bật: test_thay_logo_de_khi_biet_cho.py
+def test_logo_de_len_khoi_chu_trong_box():
     from thay_logo_tong_hop import dan_khoi_trong_box
     clip = tao_clip()
     dan_khoi_trong_box(clip, range(30, 37))
-    v = _vet(clip)
-    assert v.trang_thai == "render" and v.dem_chan[cong.CHAN_NET] > 0
-    assert not {e["frame"] for e in v.khung_render} & clip.khung_phu_de
-
-
-def test_dot_bien_bo_cong_net_la_thi_khoi_chu_lot(monkeypatch):
-    """Cũng là bằng chứng fixture có sức phân định: không có cổng, C vẫn 'chắc' trên các khung có khối chữ."""
-    from thay_logo_tong_hop import dan_khoi_trong_box
-    clip = tao_clip()
-    dan_khoi_trong_box(clip, range(30, 37))
-    monkeypatch.setattr(cong, "cong_net_la", lambda track, ti_le: False)
     v = _vet(clip)
     assert {e["frame"] for e in v.khung_render} & clip.khung_phu_de
 
@@ -400,9 +269,9 @@ def test_net_la_pho_bien_chi_gan_co_khong_tu_nang_trang_thai():
     assert track[10]["state"] == "hidden_ring"  # cổng chỉ HẠ khung detected, không bao giờ nâng
 
 
-def test_vet_vong_hai_tu_box_sot_khong_tu_render_va_khong_box_nao_roi_mat(monkeypatch):
-    """Box mà vết vòng một không phủ ⇒ vòng hai dò lại. Vết vòng hai học mẫu từ 1–2 box, dễ bám nền tĩnh (đo v24 L2: logo dán lên
-    chân người cả video, video vẫn `render`) ⇒ phải ra `cho_nguoi` kèm lý do, và box đó phải có dấu vết trong `vet_bi_bo`."""
+def test_vet_vong_hai_tu_box_sot_duoc_do_lai_qua_rao_s1_khong_box_nao_roi_mat(monkeypatch):
+    """Box mà vết vòng một không phủ ⇒ vòng hai DÒ LẠI và tự render (USER-QUYET:2421). Vết vòng hai 1 box không đứng yên ⇒ rào S1 bỏ im
+    (`bo_cum_yeu`), không dán khung nào; box sót vẫn có dấu vết riêng."""
     a = [BoxMoi(k, 10, 10, 40, 20, cum=0) for k in (0, 5, 10)]
     sot = BoxMoi(15, 300, 200, 40, 20, cum=0)  # cùng số cụm nhưng ở chỗ khác: vết của cụm 0 không phủ
     goi = []
@@ -418,29 +287,10 @@ def test_vet_vong_hai_tu_box_sot_khong_tu_render_va_khong_box_nao_roi_mat(monkey
     monkeypatch.setattr(duong_ong, "gom_vet", gom_gia)
     monkeypatch.setattr(duong_ong, "xu_ly_vet", vet_gia)
     kq = duong_ong.xu_ly_video(object(), a + [sot])
-    assert [len(c) for c in goi] == [4]  # vòng hai KHÔNG dò lại box sót (đằng nào cũng không tự render) — cắt sớm 2c
-    assert kq.trang_thai == "cho_nguoi" and duong_ong.LY_DO_VONG_HAI in kq.ly_do
+    assert [len(c) for c in goi] == [4, 1]  # vòng hai dò lại box sót
     vong_hai = kq.vet[1]
-    assert vong_hai.trang_thai == "cho_nguoi" and vong_hai.khung_render == []  # không một khung nào được dán logo
-    assert len(kq.vet) == 2 and vong_hai.box_cum == 1  # box sót có dấu vết riêng, không rơi mất
-
-
-def test_cum_hat_giong_duoi_cum_lon_o_vong_mot_duoc_do_nhung_khong_tu_render(monkeypatch):
-    """Cụm 1 box mang số cụm riêng (agy gán nhãn không ổn định) ⇒ mẫu từ 1 crop có thể là nền; tái hiện v24 L2: logo dán lên chân
-    người cả video. Phải ra `cho_nguoi` kèm lý do; cụm đủ `CUM_LON` box vẫn render."""
-    lon = [BoxMoi(k, 10, 10, 40, 20, cum=0) for k in (0, 5, 10)]
-    nho = [BoxMoi(32, 300, 200, 40, 20, cum=1)]
-
-    def vet_gia(nguon, cl, moi_box=None):
-        dau = cl[0]
-        return duong_ong.KetQuaVet("render", len(cl), track=[{"frame": f, "x": dau.x, "y": dau.y, "w": dau.w, "h": dau.h} for f in range(40)],
-                                   khung_render=[{"frame": f} for f in range(40)])
-    monkeypatch.setattr(duong_ong, "gom_vet", lambda boxes, nguon: [lon, nho])
-    monkeypatch.setattr(duong_ong, "xu_ly_vet", vet_gia)
-    kq = duong_ong.xu_ly_video(object(), lon + nho)
-    assert [v.trang_thai for v in kq.vet] == ["render", "cho_nguoi"]
-    assert kq.vet[1].khung_render == [] and "1 box" in kq.vet[1].ly_do
-    assert kq.trang_thai == "cho_nguoi"
+    assert vong_hai.trang_thai == duong_ong.BO_CUM_YEU and vong_hai.khung_render == [] and vong_hai.khung_chan == []
+    assert len(kq.vet) == 2 and vong_hai.box_cum == 1 and kq.trang_thai == "render"
 
 
 def _nguon_logo_o(x: int, y: int, w: int = 40, h: int = 16, rong: int = 240, cao: int = 160, n: int = 3):
@@ -476,34 +326,6 @@ def test_box_moi_giua_khung_kep_bien_khong_doi_gi():
 
 # --- Dọn lỗi GĐ1: đếm box tĩnh, bỏ dò hạt giống nhỏ ---
 
-def test_so_box_tinh_chi_dem_box_dung_yen_cung_cho():
-    tinh = [BoxMoi(k, 10, 10, 40, 20, cum=0) for k in (0, 10, 20)]  # cùng chỗ, cách ≥ 10 khung ⇒ 3
-    nhay_bac = [BoxMoi(k, 10 + 100 * i, 10, 40, 20, cum=0) for i, k in enumerate((0, 10, 20, 30))]  # mỗi chỗ một box ⇒ 1
-    gan_khung = [BoxMoi(k, 10, 10, 40, 20, cum=0) for k in (0, 3, 6)]  # cách < 10 khung không tính ⇒ 1
-    assert duong_ong._so_box_tinh(tinh) == 3
-    assert duong_ong._so_box_tinh(nhay_bac) == 1 and duong_ong._so_box_tinh(gan_khung) == 1
-    assert duong_ong._so_box_tinh([]) == 0
-
-
-def test_bang_chung_tach_nen_dung_so_box_tinh_chu_khong_phai_so_box():
-    """Cụm 6 box nhảy bậc (tĩnh = 1) mà điểm khớp không tách khỏi nền ⇒ vẫn phải bị chặn; trước đây `len(cum)=6 ≥ CUM_LON` bỏ qua phép tách."""
-    det = {t: {"x": 10, "y": 10, "score": 0.1} for t in range(10, 30)}
-    tt = {"nen95": 0.5}
-    assert "nền nhiễu" in duong_ong._bang_chung(det, {0}, 6, tt, so_box_tinh=1)
-    assert duong_ong._bang_chung(det, {0}, 6, tt, so_box_tinh=3) == ""  # đủ box đứng yên ⇒ không cần tách nền
-    assert duong_ong._bang_chung(det, {0}, 6, tt) == ""  # không truyền ⇒ dùng số box như cũ
-
-
-def test_xu_ly_vet_truyen_so_box_tinh_vao_bang_chung(monkeypatch):
-    clip = tao_clip()
-    thay = []
-    that = duong_ong._bang_chung
-    monkeypatch.setattr(duong_ong, "_bang_chung", lambda *a, **k: (thay.append(a), that(*a, **k))[1])
-    cum = clip.box_moi()
-    duong_ong.xu_ly_vet(clip.nguon, cum)
-    assert len(thay) == 1 and thay[0][4] == duong_ong._so_box_tinh(cum)
-
-
 def test_hat_giong_agy_nho_van_duoc_do(monkeypatch):
     """08/12 (user "che được là chính"): cụm < CUM_LON box agy vẫn chạy `xu_ly_vet` để vết ĐỨNG YÊN được tự thay (v159 Rythmix)."""
     goi = []
@@ -514,20 +336,25 @@ def test_hat_giong_agy_nho_van_duoc_do(monkeypatch):
     assert len(goi) == 1 and kq.trang_thai == "cho_nguoi"
 
 
-def _vet_render(toa_do):
-    return duong_ong.KetQuaVet("render", 1, track=[{"frame": f, "x": x, "y": y, "w": 40, "h": 20} for f, (x, y) in enumerate(toa_do)],
-                               khung_render=[{"frame": f, "x": x, "y": y, "w": 40, "h": 20} for f, (x, y) in enumerate(toa_do)])
+def _vet_render(toa_do, diem=0.9):
+    khung = [{"frame": f, "state": "detected", "score": diem, "x": x, "y": y, "w": 40, "h": 20} for f, (x, y) in enumerate(toa_do)]
+    return duong_ong.KetQuaVet("render", 1, track=khung, khung_render=list(khung), khung_chan=[dict(khung[0], state="hidden_hinh")])
 
 
-def test_hat_giong_nho_vet_dung_yen_tu_render_vet_di_chuyen_cho_nguoi(monkeypatch):
-    """1 box agy: vết đứng yên ≥ DUNG_YEN_KHUNG_MIN khung ⇒ render; vết bám nội dung di chuyển (v24 L2) ⇒ cho_nguoi; vết ngắn ⇒ cho_nguoi."""
+def test_rao_s1_cum_mot_box(monkeypatch):
+    """1 box agy: vết đứng yên ≥ DUNG_YEN_KHUNG_MIN khung VÀ p50_det ≥ T_DET ⇒ render; vết di chuyển (v24 L2), vết ngắn, hay điểm dò thấp
+    ⇒ `bo_cum_yeu` (bỏ im, `khung_chan=[]` — không rò khung vào `che`)."""
     n = duong_ong.DUNG_YEN_KHUNG_MIN
-    ca = {"yen": [(300, 200)] * n, "chay": [(300 + 3 * f, 200) for f in range(n)], "ngan": [(300, 200)] * (n - 1)}
-    for ten, toa_do in ca.items():
+    ca = {"yen": ([(300, 200)] * n, 0.9), "chay": ([(300 + 3 * f, 200) for f in range(n)], 0.9),
+          "ngan": ([(300, 200)] * (n - 1), 0.9), "diem_thap": ([(300, 200)] * n, duong_ong.T_DET - 0.01)}
+    for ten, (toa_do, diem) in ca.items():
         monkeypatch.setattr(duong_ong, "gom_vet", lambda boxes, nguon: [list(boxes)])
-        monkeypatch.setattr(duong_ong, "xu_ly_vet", lambda nguon, cl, *a, _t=toa_do, **k: _vet_render(_t))
+        monkeypatch.setattr(duong_ong, "xu_ly_vet", lambda nguon, cl, *a, _t=toa_do, _d=diem, **k: _vet_render(_t, _d))
         kq = duong_ong.xu_ly_video(object(), [BoxMoi(0, 300, 200, 40, 20, cum=1)])
-        assert kq.vet[0].trang_thai == ("render" if ten == "yen" else "cho_nguoi"), ten
+        v = kq.vet[0]
+        assert v.trang_thai == ("render" if ten == "yen" else duong_ong.BO_CUM_YEU), ten
+        if ten != "yen":
+            assert v.khung_render == [] and v.khung_chan == [] and kq.trang_thai == "cho_nguoi", ten
 
 
 def test_vong_hai_box_sot_trung_vet_vong_mot_khac_van_gop_va_render(monkeypatch):
@@ -566,10 +393,11 @@ def test_xu_ly_vet_rot_bang_chung_cat_som_khong_doc_lai_video(monkeypatch):
     """2b: `_bang_chung` chỉ chấm trên `det` sau theo_vet ⇒ rớt thì trả `cho_nguoi` NGAY, không chạy 4 lượt đọc video sau. Track tối
     thiểu thuần RAM vẫn đủ khung (track.json.gz/tl_vet cùng độ dài), `khop={}` (tl_vet.khop NULL = chưa qua cổng), cờ `cat_som`."""
     clip = tao_clip()
-    monkeypatch.setattr(duong_ong, "_bang_chung", lambda *a, **k: "vết nhảy loạn (giả)")
+    ly = "điểm khớp trung vị 0.30 không tách khỏi nền nhiễu của video (0.40): có thể là nội dung"  # lỗi CỨNG (nhảy loạn giờ mềm)
+    monkeypatch.setattr(duong_ong, "_bang_chung", lambda *a, **k: ly)
     _cam_goi(monkeypatch, "bo_moi_chu", "bam_lai_doan_mat", "kiem_hinh_truoc_dan", "ap_moi_cong", "gan_moc_ai", "theo_lo_trinh")
     v = duong_ong.xu_ly_vet(clip.nguon, clip.box_moi())
-    assert v.trang_thai == "cho_nguoi" and v.ly_do == "vết nhảy loạn (giả)" and v.khung_render == []
+    assert v.trang_thai == "cho_nguoi" and v.ly_do == ly and v.khung_render == []
     assert v.khop == {} and v.thong_tin["cat_som"] is True and "nen95" in v.thong_tin
     assert len(v.track) == clip.nguon.so_khung() and v.doan and v.nhay is not None
     assert any(e.get("state") == "detected" for e in v.track)  # quỹ đạo thô còn cho nhật ký
@@ -592,3 +420,30 @@ def test_xu_ly_vet_mien_tay_khong_cat_som(monkeypatch):
     monkeypatch.setattr(duong_ong, "ap_moi_cong", lambda *a, **k: goi.append(1) or that(*a, **k))
     v = duong_ong.xu_ly_vet(clip.nguon, clip.box_moi(), mien_tay=True)
     assert goi == [1] and v.trang_thai == "cho_nguoi" and "cat_som" not in v.thong_tin
+
+
+def test_khung_render_cung_mot_co_tren_ca_vet(monkeypatch):
+    """B4 khoá cỡ: mọi khung render của một vết cùng (w, h) — logo mới không phập phồng theo ô dò (đột biến bỏ `_khoa_co` ⇒ đỏ)."""
+    goc = duong_ong.lap_va_lam_muot
+
+    def phap_phong(det, n):  # ô dò to/nhỏ xen kẽ ±3 px (giữ tâm) như vết thật
+        che, doan = goc(det, n)
+        for t, e in che.items():
+            d = 3 if t % 2 else -3
+            e.update(x=e["x"] - d, y=e["y"] - d, w=e["w"] + 2 * d, h=e["h"] + 2 * d)
+        return che, doan
+    monkeypatch.setattr(duong_ong, "lap_va_lam_muot", phap_phong)
+    v = _vet(tao_clip())
+    assert v.trang_thai == "render"
+    assert len({(e["w"], e["h"]) for e in v.khung_render if e["x"] > 0 and e["y"] > 0}) == 1
+
+
+def test_khong_loc_ung_vien_phu_de_khi_dinh_vi(monkeypatch):
+    """USER-QUYET:2420: bộ dò không loại ứng viên giống phụ đề ở mọi lượt (đột biến bật lại `loc_phu_de` ⇒ đỏ)."""
+    loc = []
+    goc = duong_ong.dinh_vi
+    monkeypatch.setattr(duong_ong, "dinh_vi", lambda nguon, mau, neo, buoc, loc_pd, *a: loc.append(loc_pd) or goc(nguon, mau, neo, buoc, loc_pd, *a))
+    clip = tao_clip()
+    for mien_tay in (False, True):
+        duong_ong.xu_ly_vet(clip.nguon, clip.box_moi(khung=(5, 30, 55), nguon="tay" if mien_tay else "agy"), mien_tay=mien_tay)
+    assert loc and not any(loc)

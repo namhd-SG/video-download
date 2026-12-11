@@ -42,13 +42,6 @@ def test_logo_that_hai_khung_cach_mot_giay_thi_render():
     assert len(kq.vet[0].khung_render) > 30
 
 
-def test_mac_dinh_khong_mien_tay_hai_box_tay_van_cho_nguoi():
-    """Đường prod (mien_tay=False) không đổi: cụm 2 box < CUM_LON vẫn bị hạ (đột biến (i))."""
-    clip = tao_clip(60)
-    kq = duong_ong.xu_ly_video(clip.nguon, [_tay(b) for b in clip.box_moi(khung=(5, 45))])
-    assert kq.trang_thai == "cho_nguoi"
-
-
 # ---- (iii) một box tay / (ii) nhiều box nhưng cách < 1 s
 
 def test_mot_box_tay_khong_duoc_mien():
@@ -117,7 +110,11 @@ def test_phu_vung_khoanh_nhat_quan_voi_trung_box():
     t_trong = {"x": 126, "y": 106, "w": 88, "h": 33}  # T nằm trong B, nhỏ hơn 2,2× diện tích
     assert mt.phu_vung_khoanh(t_trong, b)  # phủ 2904/4400 = 0,66 ≥ 0,5, tâm lệch 15 ≤ 55
     b2 = BoxMoi(10, 100, 100, 140, 45, "tay", 0)
-    assert not mt.phu_vung_khoanh(t_trong, b2)  # 2904/6300 = 0,46 < 0,5
+    assert mt.phu_vung_khoanh(t_trong, b2)  # 2904/6300 = 0,46 < 0,5 NHƯNG vết nằm gọn 100% trong hộp lỏng, ≥25% hộp (luon-de C2)
+    t_ra_ngoai = {"x": 200, "y": 106, "w": 88, "h": 33}  # 40/88 bề rộng ra ngoài hộp: nằm trong < 85% và phủ < 50% ⇒ không phủ
+    assert not mt.phu_vung_khoanh(t_ra_ngoai, b2)
+    t_ti_hon = {"x": 160, "y": 110, "w": 30, "h": 20}  # gọn trong hộp nhưng chỉ 600/6300 < 25% ⇒ không phủ (vết bám vụn)
+    assert not mt.phu_vung_khoanh(t_ti_hon, b2)
     t_dung = {"x": 102, "y": 101, "w": 106, "h": 38}
     assert mt.phu_vung_khoanh(t_dung, b) and cong._trung_box(t_dung, b)
 
@@ -173,14 +170,6 @@ def test_mien_tay_khong_goi_duong_go_chan(monkeypatch):
     duong_ong.xu_ly_video(clip.nguon, [_tay(b) for b in clip.box_moi(khung=(5, 45))], mien_tay=True)
 
 
-def test_phu_de_van_chan_khi_mien_tay():
-    """Cổng phụ đề luôn bật: khung có phụ đề trắng viền đen chồng logo không được đè."""
-    clip = tao_clip(60, phu_de_vien_den=range(20, 30))
-    kq = duong_ong.xu_ly_video(clip.nguon, [_tay(b) for b in clip.box_moi(khung=(5, 45))], mien_tay=True)
-    da_de = {e["frame"] for v in kq.vet for e in v.khung_render}
-    assert not (da_de & set(range(20, 30)))
-
-
 # ---- CLI tiến trình con: --mien-tay truyền xuống lõi; thiếu cờ = False (prod không đổi)
 
 @pytest.mark.parametrize("co, mong", [([], False), (["--mien-tay"], True)])
@@ -192,3 +181,71 @@ def test_chay_mot_video_truyen_co_mien_tay(tmp_path, monkeypatch, co, mong):
     goi = ["--video", "v", "--boxes", str(tmp_path / "b.json"), "--out", "o", "--db", str(tmp_path / "l.db"), "--files", "f",
            "--nguon-video", "drive", "--ffmpeg", "ffmpeg"]
     assert chay_mot_video.main(goi + co) == 0 and nhan["mien_tay"] is mong
+
+
+# ---- luôn đè (plan 261209-thay-logo-luon-de R2a C2 + R3a B1): hộp tay lỏng ⇒ co hộp; logo sát mép ⇒ ROI đệm mép
+
+def test_khop_cheo_logo_sat_mep_phai():
+    """Logo cách mép phải 2 px (job 22 162 k36): ROI kẹp mép làm mẫu nới 10% không trượt tới chỗ ⇒ 0,18; ROI đệm mép ⇒ qua."""
+    w = tao_clip(1).hop_that[0][2]
+    clip = tao_clip(60, duong_di=lambda i: (RONG - w - 2, 300) if i >= 40 else (100 + i, 200))
+    cl = []
+    for i in (5, 25, 50):
+        x, y, ww, hh = clip.hop_that[i]
+        cl.append(BoxMoi(i, x - 3, y - 3, min(RONG, x + ww + 3) - (x - 3), hh + 6, "tay", 0))
+    qua, diem = mt.khop_cheo_bo_mot(clip.nguon, cl)
+    assert qua and min(diem) >= 0.85, diem
+
+
+def test_co_hop_tim_o_logo_chung_trong_hop_long():
+    clip = tao_clip(60)
+
+    def long(i, l, t, r, b):
+        x, y, w, h = clip.hop_that[i]
+        return BoxMoi(i, x - l, y - t, w + l + r, h + t + b, "tay", 0)
+
+    cl = [long(5, 30, 25, 20, 20), long(30, 10, 30, 40, 15), long(55, 25, 10, 25, 35)]
+    co = mt.co_hop(clip.nguon, cl)
+    lech = {(b.x - clip.hop_that[b.khung][0], b.y - clip.hop_that[b.khung][1], b.w, b.h) for b in co}
+    assert len(lech) == 1  # cùng một ô logo ở mọi khung (căn lệch đúng)
+    dx, dy, w, h = lech.pop()
+    lw, lh = clip.hop_that[5][2:]
+    assert w * h >= mt.CO_SAN_DIEN_TICH * max(b.w * b.h for b in cl)
+    assert abs(dx) <= 0.2 * lw and dx + w >= 0.8 * lw  # ô bắt đầu sát mép trái logo và phủ phần lớn bề ngang
+    qua, _ = mt.khop_cheo_bo_mot(clip.nguon, co)
+    kq = duong_ong.xu_ly_video(clip.nguon, cl, mien_tay=True)
+    assert qua and kq.trang_thai == "render" and len(kq.vet[0].khung_render) > 50  # vế phủ trên hộp GỐC qua (vế "nằm gọn")
+
+
+def test_hai_canh_truc_giao_hai_muoi_seed_khong_de():
+    """A⊥B 20 cặp seed: co hộp + rào min(diem) ≥ 0,45 + soát + vế phủ ⇒ 0 khung render (R3b lưu ý 3: kiểm E2E, không kiểm điểm)."""
+    for k in range(20):
+        nguon = _hai_canh(seed_a=1 + 2 * k, seed_b=2 + 2 * k)
+        boxes = [BoxMoi(50, 100, 300, 120, 40, "tay", 0), BoxMoi(150, 100, 300, 120, 40, "tay", 0)]
+        kq = duong_ong.xu_ly_video(nguon, boxes, mien_tay=True)
+        assert sum(len(v.khung_render) for v in kq.vet) == 0, k
+
+
+def test_co_hop_khop_yeu_duoi_rao_thi_khong_khop_cheo(monkeypatch):
+    """Co hộp xong khớp chéo vẫn < RAO_THU_DE ⇒ giữ LY_DO_KHONG_KHOP_CHEO, không dò."""
+    nguon = _hai_canh()
+    boxes = [BoxMoi(50, 100, 300, 120, 40, "tay", 0), BoxMoi(150, 100, 300, 120, 40, "tay", 0)]
+    monkeypatch.setattr(duong_ong, "xu_ly_vet", lambda *a, **k: pytest.fail("không được dò"))
+    kq = duong_ong.xu_ly_video(nguon, boxes, mien_tay=True)
+    assert kq.vet[0].ly_do == mt.LY_DO_KHONG_KHOP_CHEO and "khop_cheo_co" in kq.vet[0].thong_tin
+
+
+def test_hop_tay_long_kieu_162_co_hop_cuu_va_render():
+    """Hộp tay lỏng gấp đôi (logo nhỏ trong hộp to, kiểu job 22 video 162): khớp chéo hộp gốc TRƯỢT, co hộp cứu ⇒ render. Đột biến vô hiệu
+    `co_hop` hoặc bỏ nhánh co hộp trong `_xu_ly_cum_mien_tay` ⇒ đỏ (R4a đột biến 162; R5a giữ nguyên `_xu_ly_cum_mien_tay`)."""
+    clip = tao_clip(60)
+
+    def long(i, l, t, r, b):
+        x, y, w, h = clip.hop_that[i]
+        return BoxMoi(i, max(0, x - l), max(0, y - t), w + l + r, h + t + b, "tay", 0)
+
+    cl = [long(5, 60, 50, 40, 40), long(30, 20, 60, 80, 30), long(55, 50, 20, 50, 70)]
+    qua, _ = mt.khop_cheo_bo_mot(clip.nguon, cl)
+    kq = duong_ong.xu_ly_video(clip.nguon, cl, mien_tay=True)
+    assert not qua and kq.trang_thai == "render" and len(kq.vet[0].khung_render) > 50
+    assert kq.vet[0].thong_tin.get("co_hop")
