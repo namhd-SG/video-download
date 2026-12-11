@@ -15,7 +15,7 @@ NOI_BANG = 3                         # icon bay nằm DƯỚI băng: gỡ chừa
 
 # icon bay: logo cũ 62×62 (a>0,02 trên npz 88) ⇒ logo mới canh_phu(62) = 84, mờ 0,3 (USER-CHỐT mọi logo), không xoay
 CANH_BAY, DUC_BAY = 84, 0.3
-CAN_BAY = dict(R=5, canh_mep=80, diem_min=0.45, dich_max=5.0)   # như _CAN_ICON của mục khác, dg = 0 (A4 không xoay)
+CAN_BAY = dict(R=8, canh_mep=80, diem_min=0.45, dich_max=10.0)   # như _CAN_ICON của mục khác, dg = 0 (A4 không xoay)
 
 # chữ bay "AI LANGUAGE LEARNING & TUTOR": chỉ GỠ (USER chốt D2=A 09/12); 2 chu kỳ đã đo, pha dò trên toàn chu kỳ
 CHU_KY_CHU = (288, 360)

@@ -262,3 +262,77 @@ def test_dot_bien_1_byte_doi_phien_ban_va_nap_tu_choi(tmp_path, monkeypatch, tep
 def test_pyproject_dong_goi_tai_nguyen_a4():
     goc = Path(__file__).resolve().parents[1]
     assert '"tai_nguyen/quy_dao/a4/*"' in (goc / "pyproject.toml").read_text()
+
+
+# ---- vá 11/12 (lane 3e): đột biến sống 11 (bỏ biên 1 s đầu/cuối) + 13 (bỏ biên chu kỳ chữ) + căn tư thế icon bay dùng chung ----
+def _ghi_khung(duong, n, ham):
+    import subprocess
+    p = subprocess.Popen([FFMPEG, "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", "720x1280", "-r", "30", "-i", "-",
+                          "-c:v", "libx264", "-crf", "12", "-preset", "veryfast", "-pix_fmt", "yuv420p", str(duong)], stdin=subprocess.PIPE)
+    for i in range(n):
+        p.stdin.write(ham(i).tobytes())
+    p.stdin.close()
+    assert p.wait() == 0
+    return str(duong)
+
+
+def test_giay_dau_cuoi_chi_bien_quyet_dinh(tmp_path):
+    """Góc mất ở 6 khung cuối: tỉ lệ toàn video VẪN ≥ 95 % ⇒ chỉ vế 'mọi khung đo 1 s đầu/cuối' chặn được (giết đột biến bỏ vế đó)."""
+    n = 450
+    v = _ghi_khung(tmp_path / "o.mp4", n, lambda i: T.khung_a4(i, goc=i < n - 6, chu=False))
+    kt = kiem.kiem_truoc(v, T.BEST)
+    assert kt["so"]["icon_goc"]["ti_le"] >= kiem.TI_TINH, kt["so"]["icon_goc"]
+    assert "icon_goc" not in kt["da_thay"] and kt["so"]["icon_goc"]["bien_min"] < kiem.T_TINH
+
+
+def test_chu_ky_bien_voi_chu_ky_khac_qua_hep_khong_nhan(vd, monkeypatch):
+    """Chu kỳ thắng không cách chu kỳ còn lại ≥ BIEN_CHU ⇒ không nhận chữ (mơ hồ), dù ti_le ≥ T_CHU."""
+    that = kiem.chon_chu_ky
+
+    def hep(dos, tn):
+        ck = that(dos, tn)
+        return {**ck, "ti_le_khac": ck["ti_le"] - kiem.BIEN_CHU / 2}
+    monkeypatch.setattr(kiem, "chon_chu_ky", hep)
+    kt = kiem.kiem_truoc(vd("du"), T.BEST)
+    assert kt["chu"]["ti_le"] >= kiem.T_CHU and "chu_bay" not in kt["da_thay"]
+
+
+def test_can_bay_icon_lech_tu_the_hai_mot(tmp_path):
+    """Icon bay thật lệch tư thế mô hình dy ±6 px theo từng đoạn 30 khung (như 158 đo 11/12: ±4–7 px). kiem_truoc phải chồng ở tâm ĐÃ CĂN
+    (chồng-trước rõ) và cả nhánh render_qd; chồng ở tư thế mô hình / dich_max nhỏ ⇒ trượt (đã thấy 155/158 cho_nguoi oan)."""
+    from tiktok_music_downloader.thay_logo.quy_dao.tu_the_khung import tu_the_khung
+    n = N
+    P = tu_the_khung(T.BEST, n, 30.0).copy()
+    P[:, 1] += np.where((np.arange(n) // 30) % 2 == 0, 6.0, -6.0)
+    v = _ghi_khung(tmp_path / "lech.mp4", n, lambda i: T.khung_a4(i, poses=P))
+    kt = kiem.kiem_truoc(v, T.BEST)
+    assert kt["so"]["icon_bay"]["chong_truoc"] >= 0.8, kt["so"]["icon_bay"]
+    dy = [abs(kt["bay_tam"][i][1] - P[i, 1]) for i in kt["bay_khung"]]
+    assert np.median(dy) <= 2.0, np.percentile(dy, [50, 90])
+    k = _xl(v, tmp_path / "ra.mp4")
+    assert k.quyet_dinh == "render_qd", k.ly_do
+
+
+def test_can_bay_kiem_sau_chong_dung_tam_da_can(vd, tmp_path, monkeypatch):
+    """kiem_sau chồng icon bay ở ĐÚNG tâm `bay_tam` của kiem_truoc (chỗ render gỡ), không ở tư thế mô hình. Video tổng hợp gỡ sạch nên
+    chồng sai tâm vẫn ≈ 0 (không lộ); trên 155/158 thật chồng ở tư thế mô hình ⇒ con_lai −0,25 ⇒ cho_nguoi oan (đo 11/12)."""
+    v = vd("du")
+    kt = kiem.kiem_truoc(v, T.BEST)
+    gia = {i: (float(x) + 3.0, float(y) - 2.0) for i, (x, y) in kt["bay_tam"].items()}   # tâm giả khác tư thế mô hình
+    kt = {**kt, "bay_tam": gia}
+    k = _xl(v, tmp_path / "ra.mp4")
+    assert k.quyet_dinh == "render_qd", k.ly_do
+    thay, goc = [], kiem.chong_bay
+
+    def ghi_lai(tn):
+        c = goc(tn)
+        them = c.them
+
+        def them_ghi(g, cx, cy):
+            thay.append((round(cx, 2), round(cy, 2)))
+            return them(g, cx, cy)
+        c.them = them_ghi
+        return c
+    monkeypatch.setattr(kiem, "chong_bay", ghi_lai)
+    kiem.kiem_sau(str(tmp_path / "ra.mp4"), T.BEST, kt)
+    assert thay == [(round(gia[i][0], 2), round(gia[i][1], 2)) for i in sorted(gia)]

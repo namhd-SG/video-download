@@ -10,6 +10,7 @@ import cv2
 
 from ..tu_the_khung import tu_the_khung
 from . import hang as H
+from .can_bay import can_bay
 from .chong import BoKhi, chong_bay, chong_chu
 from .chu_bay import NGUONG_RO, chon_chu_ky, do_khung, mau_do, thong_cao
 from .tai_nguyen_a4 import nap
@@ -62,7 +63,7 @@ def _co_tinh(i, n):
 
 def kiem_truoc(video: str, best: dict, han=None) -> dict:
     """{da_thay, ly_do{vùng}, dich{vùng}, chu{P,pha,ti_le,ti_le_khac,n_tot,khung_ro}, chu_ro{i: (x,y)}, man_ket_tu, so_khung, fps,
-    bay_khung[i], so{...}}. `bay_khung`/`chu_ro` = tập khung kiem_sau chồng lại ĐÚNG những khung này (cùng vị trí) để so trước/sau."""
+    bay_khung[i], bay_tam{i: (x,y) đã căn}, so{...}}. `bay_khung`/`bay_tam`/`chu_ro` = tập khung kiem_sau chồng lại ĐÚNG những khung này (cùng vị trí) để so trước/sau."""
     tn = nap()
     md = mau_do(tn)
     cap = cv2.VideoCapture(video)
@@ -72,9 +73,9 @@ def kiem_truoc(video: str, best: dict, han=None) -> dict:
         ly = f"ngoai_pham_vi: bien_the={best.get('bien_the')!r} fps={fps:.2f}"
         return {"da_thay": [], "ly_do": {v: ly for v in (*VUNG_TINH, "chu_bay")}, "dich": {v: [0, 0] for v in VUNG_TINH},
                 "chu": {"P": None, "pha": None, "ti_le": 0.0, "ti_le_khac": 0.0, "n_tot": 0, "khung_ro": []},
-                "chu_ro": {}, "man_ket_tu": n0, "so_khung": n0, "fps": float(fps), "bay_khung": [], "so": {}}
+                "chu_ro": {}, "man_ket_tu": n0, "so_khung": n0, "fps": float(fps), "bay_khung": [], "bay_tam": {}, "so": {}}
     poses = tu_the_khung(best, max(n0, 1), fps)   # n0 = số khung khai báo; khung đọc thêm (n > n0) không đo icon
-    dos, sang, bay, tinh, cat_chu = [], [], [], {v: [] for v in VUNG_TINH}, {}
+    dos, sang, bay, tinh, cat_chu, bay_tam = [], [], [], {v: [] for v in VUNG_TINH}, {}, {}
     cb, cc = chong_bay(tn), chong_chu(tn)
     dau, dich, n = [], {}, 0
     mau = {"icon_goc": tn.goc, "nhan_day": tn.day}
@@ -90,8 +91,11 @@ def kiem_truoc(video: str, best: dict, han=None) -> dict:
                 c1 = chong_chu(tn)
                 if c1.them(g, dos[-1][2], dos[-1][3]):
                     cat_chu[i] = (dos[-1][2], dos[-1][3], c1.tong)
-            if i < len(poses) and np.all(np.isfinite(poses[i, :2])) and not _trong_bang(*poses[i, :2]) and cb.them(g, *poses[i, :2]):
-                bay.append(i)
+            if i < len(poses) and np.all(np.isfinite(poses[i, :2])) and not _trong_bang(*poses[i, :2]):
+                tam = can_bay(tn, f, *poses[i, :2])   # chồng ở ĐÚNG tâm render sẽ gỡ (can_bay.py), không ở tư thế mô hình
+                if cb.them(g, *tam):
+                    bay.append(i)
+                    bay_tam[i] = tam
         if _co_tinh(i, n):
             if not dich:
                 dau.append((i, f))
@@ -136,7 +140,7 @@ def kiem_truoc(video: str, best: dict, han=None) -> dict:
         ly_do["chu_bay"] = f"P {ck['P']} ti_le {ck['ti_le']} khac {ck['ti_le_khac']} n_tot {ck['n_tot']} ro {len(ck['khung_ro'])}"
     return {"da_thay": da, "ly_do": ly_do, "dich": {v: list(dich.get(v, (0, 0))) for v in VUNG_TINH}, "chu": ck,
             "chu_ro": {i: cat_chu[i][:2] for i in ck["khung_ro"]}, "man_ket_tu": int(man_ket_tu), "so_khung": int(n), "fps": float(fps),
-            "bay_khung": bay, "so": so}
+            "bay_khung": bay, "bay_tam": bay_tam, "so": so}
 
 
 def kiem_sau(ra: str, best: dict, kt: dict, han=None) -> dict:
@@ -157,8 +161,8 @@ def kiem_sau(ra: str, best: dict, kt: dict, han=None) -> dict:
             for v in VUNG_TINH:
                 cu[v].append(ncc_mau(f, mau[v], tuple(kt["dich"][v])))
                 mo[v].append(ncc_moi(f, moi[v]))
-        if i in bay_k:
-            cb.them(bo_khi(f, *poses[i, :2]), *poses[i, :2])
+        if i in bay_k:   # tháo logo mới ở tư thế MÔ HÌNH (chỗ render đè), chồng ở tâm ĐÃ CĂN của kiem_truoc (chỗ render gỡ)
+            cb.them(bo_khi(f, *poses[i, :2]), *kt.get("bay_tam", {}).get(i, poses[i, :2]))
         if i in ro:
             cc.them(cv2.cvtColor(f, cv2.COLOR_BGR2GRAY), *ro[i])
     loi = []

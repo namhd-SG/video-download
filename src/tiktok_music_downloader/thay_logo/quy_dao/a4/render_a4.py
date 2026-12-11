@@ -12,11 +12,11 @@ import numpy as np
 
 from ... import render
 from ..go_va_de import LogoMoi
-from ..go_va_de.can_tu_the import can_tu_the, xam
 from ..go_va_de.khung import he_so
 from ..render_quy_dao import SO_KHUNG_TOI_THIEU, _don
 from ..tu_the_khung import tu_the_khung
 from . import hang as H
+from .can_bay import can_bay
 from .chu_bay import NGUONG_DO, can_chu, go_chu, mau_do, vi_tri
 from .kiem import _trong_bang
 from .tai_nguyen_a4 import TaiNguyenA4, nap
@@ -32,15 +32,7 @@ class BoiCanhA4:
         self.de_tinh = DeTinh(tn)
         self.md = mau_do(tn)
         self.co_chu = "chu_bay" in kt["da_thay"]
-        self.dgs = np.zeros(1)
         self.n_chu = 0   # số khung đã gỡ chữ
-
-    def can_bay(self, f, cx, cy):
-        c = H.CAN_BAY
-        cn = can_tu_the(xam(f), self.tn.mau_bay, self.tn.mn_bay, cx, cy, 0.0, R=c["R"], dgs=self.dgs, canh_mep=c["canh_mep"], diem_min=c["diem_min"])
-        if cn and np.hypot(cn[0] - cx, cn[1] - cy) <= c["dich_max"]:
-            return cn[0], cn[1]
-        return cx, cy
 
     def khung(self, f: np.ndarray, i: int, p) -> tuple[np.ndarray, dict | None]:
         """Một khung ⇒ (khung mới, hộp icon bay {x,y,w,h} khung thật | None)."""
@@ -50,7 +42,7 @@ class BoiCanhA4:
         bay = bool(np.all(np.isfinite(p[:2])))
         if bay:
             cx, cy = float(p[0]), float(p[1])
-            gx, gy = (cx, cy) if _trong_bang(cx, cy) else self.can_bay(f, cx, cy)
+            gx, gy = (cx, cy) if _trong_bang(cx, cy) else can_bay(self.tn, f, cx, cy)
             r, _a, _roi = self.tn.bd_bay.go(f, gx, gy, 0.0)
             x, y, w, h = H.HOP_DAY   # icon nằm DƯỚI băng: giữ nguyên điểm ảnh gốc trong hộp băng nới 3 px (băng mới đè lên sau)
             ya, yb = max(0, int((y - H.NOI_BANG) * sy)), min(Hh, int(np.ceil((y + h + H.NOI_BANG) * sy)))
