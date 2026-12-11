@@ -20,6 +20,10 @@ log = logging.getLogger(__name__)
 
 TEN_CO = "THAY_LOGO_QUY_DAO"
 Z_NGUONG, MAX_NGUONG = 16.0, 0.10
+# Cổng tỉ số hạng nhì (cờ THAY_LOGO_CONG_TI_SO=1, mặc định TẮT): z dưới 16 vẫn đạt khi z ≥ Z_THAP_TI_SO VÀ z/z_thu2 ≥ TI_SO_HANG_NHI
+# (cùng max ≥ MAX_NGUONG). Đo 11/12 trên 72 video (cham-cong-ti-so.py): giả thô (bỏ logo thật rồi chọn lại) r ≤ 1,36; n100 z 14,52 / z2 4,84 ⇒ r 3,0.
+TEN_CO_TI_SO = "THAY_LOGO_CONG_TI_SO"
+Z_THAP_TI_SO, TI_SO_HANG_NHI = 10.0, 2.5
 # allowlist v2 (USER-CHỐT 04/12 11:2x: đợt đầu = logo đã đạt test + A4): icon_A4/elip_a4 vào để `bong` đếm `khop` cho ROI-2.
 # Khi có chế độ thay thật, A4 PHẢI thay đủ cả logo góc + nhãn đáy (đa logo) mới được bật. ho2 đục chờ nhánh Telea riêng.
 # Mục khai bằng DỮ LIỆU (tai_nguyen/quy_dao/muc/*.json, kho_muc.py) tự vào allowlist/CAU_HINH/MUC_CHAN_LUON; ở đây chỉ còn mục khai bằng code.
@@ -72,6 +76,10 @@ def che_do() -> str:
     return v
 
 
+def cong_ti_so() -> bool:
+    return os.environ.get(TEN_CO_TI_SO, "").strip() == "1"
+
+
 def chan_noi_dung() -> bool:
     return os.environ.get(TEN_CO_CHAN, "").strip() == "1"
 
@@ -103,7 +111,8 @@ def kiem_pham_vi(rong: int, cao: int, fps: float) -> str | None:
 
 
 def chon_ket_qua(ket: dict) -> dict:
-    """Luật nhận: best = mục z cao nhất trên MỌI logo × quỹ đạo (logo anh em cùng quỹ đạo tự loại nhau), đạt khi z ≥ 16 & max ≥ 0,10;
+    """Luật nhận: best = mục z cao nhất trên MỌI logo × quỹ đạo (logo anh em cùng quỹ đạo tự loại nhau), đạt khi z ≥ 16 & max ≥ 0,10
+    (cờ THAY_LOGO_CONG_TI_SO=1: hoặc z ≥ 10 & z/z_thu2 ≥ 2,5 & max ≥ 0,10);
     rồi mới lọc allowlist/quỹ đạo loại ⇒ logo ngoài allowlist thắng thì `ngoai_allowlist` (không hạ xuống logo hạng 2).
     Trả {trang_thai, best (mục tốt nhất mọi logo), z_thu2 (z cao nhất của logo KHÁC best)}."""
     if not ket:
@@ -112,6 +121,9 @@ def chon_ket_qua(ket: dict) -> dict:
     khac = [x["z"] for x in ket.values() if x["logo"] != best["logo"]]
     z2 = max(khac) if khac else None
     dat = best["z"] >= Z_NGUONG and best["max"] >= MAX_NGUONG
+    if not dat and cong_ti_so():  # vế tỉ số: z vừa phải nhưng bỏ xa hạng nhì (logo KHÁC best); không có hạng nhì ⇒ không dùng vế này
+        dat = (best["z"] >= Z_THAP_TI_SO and best["max"] >= MAX_NGUONG
+               and z2 is not None and z2 > 0 and best["z"] / z2 >= TI_SO_HANG_NHI)
     if not dat:
         tt = "khong_khop"
     elif best["logo"] not in ALLOWLIST or best["quy_dao"] in QUY_DAO_LOAI:
