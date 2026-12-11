@@ -87,7 +87,7 @@ def chan_noi_dung() -> bool:
 
 
 def kiem_noi_dung_khop(video: str, best: dict, cot: dict, *, bat_buoc: bool = False) -> None:
-    """Đo nội dung logo tại tư thế quỹ đạo ⇒ `cot['qd_noi_dung']` (JSON số đo + `dat`); (cờ chặn bật HOẶC mục ∈ MUC_CHAN_LUON) và không đạt ⇒ `lech_noi_dung` (bong: thống kê nhận lynix phải gom cả trạng thái này). Không ném."""
+    """Đo nội dung logo tại tư thế quỹ đạo ⇒ `cot['qd_noi_dung']` (JSON số đo + `dat`); (bat_buoc — ca đạt nhờ vế tỉ số — HOẶC cờ chặn bật HOẶC mục ∈ MUC_CHAN_LUON) và không đạt ⇒ `lech_noi_dung` (bong: thống kê nhận lynix phải gom cả trạng thái này). Không ném."""
     if best.get("muc") not in CAU_HINH:
         if bat_buoc:  # không có bản đồ kiểm nội dung ⇒ không chứng được ⇒ chặn (chon_ket_qua đã rào, đây là lưới thứ hai)
             cot["qd_trang_thai"] = "lech_noi_dung"

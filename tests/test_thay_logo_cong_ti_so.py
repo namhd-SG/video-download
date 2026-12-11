@@ -74,6 +74,10 @@ def test_luat_cu_khong_danh_dau_nho_ti_so(bat):
     [_m("icon_lynix", 14.0, 0.2), _m("ho2", 2.0, 0.12), *DEM[:2]],          # 4 logo < N_LOGO_TI_SO ⇒ z2 không đáng tin
     [_m("icon_A4", 14.0, 0.2, "elip_a4"), _m("ho2", 2.0, 0.12), *DEM],      # icon_A4 không có cấu hình kiểm nội dung
     [_m("la", 14.0, 0.2, muc="muc_la"), _m("ho2", 2.0, 0.12), *DEM],        # mục lạ ngoài CAU_HINH
+    [_m("icon_A67", 14.0, 0.2, "elip_5s", muc="muc_la"), _m("ho2", 2.0, 0.12), *DEM],  # logo trong CAU_HINH nhưng MỤC lạ ⇒ xét theo muc
+    [_m("icon_lynix", 14.0, 0.2), *[_m("ho2", 2.0 + i * 0.1, 0.12, f"q{i}", f"ho2_{i}") for i in range(4)]],  # 5 mục / 2 logo
+    [_m("icon_lynix", 14.0, 0.2), _m("icon_A67", 2.0, 0.12, "elip_5s"), _m("icon_A67", 2.1, 0.12, "elip_5s", "icon_A67_B3"),
+     _m("ho2", 2.2, 0.12), DEM[0]],                                          # 5 mục / 4 logo ⇒ đếm theo logo, không theo mục
 ])
 def test_bat_bien_khong_dat(bat, muc):
     r = quy_dao.chon_ket_qua(_ket(muc))
@@ -82,6 +86,27 @@ def test_bat_bien_khong_dat(bat, muc):
 
 def test_du_5_logo_thi_dat(bat):
     assert quy_dao.chon_ket_qua(_ket([_m("icon_lynix", 14.0, 0.2), _m("ho2", 2.0, 0.12), *DEM[:3]]))["trang_thai"] == "khop"
+
+
+# ---------- lưới thứ hai trong kiem_noi_dung_khop (bat_buoc) ----------
+
+def test_bat_buoc_muc_ngoai_cau_hinh_chan(monkeypatch):
+    monkeypatch.delenv(quy_dao.TEN_CO_CHAN, raising=False)
+    cot = {"qd_trang_thai": "khop"}
+    quy_dao.kiem_noi_dung_khop("khong-co.mp4", {"muc": "muc_la", "logo": "icon_A67"}, cot, bat_buoc=True)
+    assert cot["qd_trang_thai"] == "lech_noi_dung"
+    cot = {"qd_trang_thai": "khop"}
+    quy_dao.kiem_noi_dung_khop("khong-co.mp4", {"muc": "muc_la", "logo": "icon_A67"}, cot)
+    assert cot["qd_trang_thai"] == "khop"  # không bắt buộc ⇒ hành vi cũ
+
+
+def test_bat_buoc_do_noi_dung_loi_thi_chan(monkeypatch):
+    from tiktok_music_downloader.thay_logo.quy_dao import kiem_noi_dung as KN
+    monkeypatch.delenv(quy_dao.TEN_CO_CHAN, raising=False)
+    monkeypatch.setattr(KN, "do_noi_dung", lambda video, best: (_ for _ in ()).throw(RuntimeError("hong")))
+    cot = {"qd_trang_thai": "khop"}
+    quy_dao.kiem_noi_dung_khop("khong-co.mp4", {"muc": "icon_A67", "logo": "icon_A67"}, cot, bat_buoc=True)
+    assert cot["qd_trang_thai"] == "lech_noi_dung" and '"dat": false' in cot["qd_noi_dung"]
 
 
 # ---------- tích hợp danh_gia_bong: ca đạt nhờ vế tỉ số buộc qua cổng nội dung chặn ----------
@@ -162,7 +187,7 @@ def test_du_lieu_that_cap_gia_tho_khong_lot_them(monkeypatch):
 def test_du_lieu_that_logo_la_quy_dao_1_logo_luon_qua_cong_noi_dung(monkeypatch):
     """Bỏ logo thật + mọi logo anh em cùng quỹ đạo (giả lập logo lạ trên quỹ đạo 1-logo): mọi ca cờ bật đạt mà cờ tắt không đạt
     PHẢI mang nho_ti_so (⇒ danh_gia_bong buộc cổng nội dung chặn)."""
-    gia = [v for v in DU_LIEU if v["that"]]
+    gia, so_ca = [v for v in DU_LIEU if v["that"]], 0
     for v in gia:
         qd_that = {x["quy_dao"] for x in v["ket"] if x["logo"] in v["that"]}
         for lg in {x["logo"] for x in v["ket"] if x["quy_dao"] in qd_that and x["logo"] not in v["that"]}:
@@ -171,6 +196,8 @@ def test_du_lieu_that_logo_la_quy_dao_1_logo_luon_qua_cong_noi_dung(monkeypatch)
             cu, moi = _so_cu_moi(monkeypatch, [v], bo)
             if moi[0]["trang_thai"] != cu[0]["trang_thai"]:
                 assert moi[0]["nho_ti_so"], (v["id"], lg)
+                so_ca += 1
+    assert so_ca >= 2  # đo 11/12: A3→icon_A67, A7→icon_A3 — tránh xanh rỗng khi fixture đổi
 
 
 def test_du_lieu_that_giu_dung(monkeypatch):
