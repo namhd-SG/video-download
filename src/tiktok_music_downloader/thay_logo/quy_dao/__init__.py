@@ -21,9 +21,11 @@ log = logging.getLogger(__name__)
 TEN_CO = "THAY_LOGO_QUY_DAO"
 Z_NGUONG, MAX_NGUONG = 16.0, 0.10
 # Cổng tỉ số hạng nhì (cờ THAY_LOGO_CONG_TI_SO=1, mặc định TẮT): z dưới 16 vẫn đạt khi z ≥ Z_THAP_TI_SO VÀ z/z_thu2 ≥ TI_SO_HANG_NHI
-# (cùng max ≥ MAX_NGUONG). Đo 11/12 trên 72 video (cham-cong-ti-so.py): giả thô (bỏ logo thật rồi chọn lại) r ≤ 1,36; n100 z 14,52 / z2 4,84 ⇒ r 3,0.
+# (cùng max ≥ MAX_NGUONG). Đo 11/12 trên 62 video độc nhất (cham-cong-ti-so.py): giả thô (bỏ logo thật rồi chọn lại) r ≤ 1,95 (A7);
+# n100 z 14,52 / z2 4,84 ⇒ r 3,0. Rào (agy PHÁN R1): z2 chỉ tin được khi `ket` đủ N_LOGO_TI_SO logo khác nhau; mục phải có cấu hình
+# kiểm nội dung (CAU_HINH) và ca đạt NHỜ vế tỉ số luôn qua cổng nội dung chặn (logo lạ trên quỹ đạo 1-logo: z2 rơi về nhiễu ⇒ r lớn giả).
 TEN_CO_TI_SO = "THAY_LOGO_CONG_TI_SO"
-Z_THAP_TI_SO, TI_SO_HANG_NHI = 10.0, 2.5
+Z_THAP_TI_SO, TI_SO_HANG_NHI, N_LOGO_TI_SO = 10.0, 2.5, 5
 # allowlist v2 (USER-CHỐT 04/12 11:2x: đợt đầu = logo đã đạt test + A4): icon_A4/elip_a4 vào để `bong` đếm `khop` cho ROI-2.
 # Khi có chế độ thay thật, A4 PHẢI thay đủ cả logo góc + nhãn đáy (đa logo) mới được bật. ho2 đục chờ nhánh Telea riêng.
 # Mục khai bằng DỮ LIỆU (tai_nguyen/quy_dao/muc/*.json, kho_muc.py) tự vào allowlist/CAU_HINH/MUC_CHAN_LUON; ở đây chỉ còn mục khai bằng code.
@@ -84,9 +86,11 @@ def chan_noi_dung() -> bool:
     return os.environ.get(TEN_CO_CHAN, "").strip() == "1"
 
 
-def kiem_noi_dung_khop(video: str, best: dict, cot: dict) -> None:
+def kiem_noi_dung_khop(video: str, best: dict, cot: dict, *, bat_buoc: bool = False) -> None:
     """Đo nội dung logo tại tư thế quỹ đạo ⇒ `cot['qd_noi_dung']` (JSON số đo + `dat`); (cờ chặn bật HOẶC mục ∈ MUC_CHAN_LUON) và không đạt ⇒ `lech_noi_dung` (bong: thống kê nhận lynix phải gom cả trạng thái này). Không ném."""
     if best.get("muc") not in CAU_HINH:
+        if bat_buoc:  # không có bản đồ kiểm nội dung ⇒ không chứng được ⇒ chặn (chon_ket_qua đã rào, đây là lưới thứ hai)
+            cot["qd_trang_thai"] = "lech_noi_dung"
         return
     try:
         from .kiem_noi_dung import dat_noi_dung, do_noi_dung
@@ -96,7 +100,7 @@ def kiem_noi_dung_khop(video: str, best: dict, cot: dict) -> None:
         log.warning("thay logo quỹ đạo: cổng nội dung lỗi %s: %s", type(e).__name__, e)
         so = {"dat": False, "loi": f"{type(e).__name__}: {e}"[:300]}
     cot["qd_noi_dung"] = json.dumps(so, ensure_ascii=False)
-    if (chan_noi_dung() or best.get("muc") in MUC_CHAN_LUON) and not so["dat"]:
+    if (bat_buoc or chan_noi_dung() or best.get("muc") in MUC_CHAN_LUON) and not so["dat"]:
         cot["qd_trang_thai"] = "lech_noi_dung"
 
 
@@ -114,23 +118,27 @@ def chon_ket_qua(ket: dict) -> dict:
     """Luật nhận: best = mục z cao nhất trên MỌI logo × quỹ đạo (logo anh em cùng quỹ đạo tự loại nhau), đạt khi z ≥ 16 & max ≥ 0,10
     (cờ THAY_LOGO_CONG_TI_SO=1: hoặc z ≥ 10 & z/z_thu2 ≥ 2,5 & max ≥ 0,10);
     rồi mới lọc allowlist/quỹ đạo loại ⇒ logo ngoài allowlist thắng thì `ngoai_allowlist` (không hạ xuống logo hạng 2).
-    Trả {trang_thai, best (mục tốt nhất mọi logo), z_thu2 (z cao nhất của logo KHÁC best)}."""
+    Trả {trang_thai, best (mục tốt nhất mọi logo), z_thu2 (z cao nhất của logo KHÁC best), nho_ti_so (đạt CHỈ nhờ vế tỉ số ⇒
+    người gọi buộc qua cổng nội dung chặn)}."""
     if not ket:
-        return {"trang_thai": "khong_khop", "best": None, "z_thu2": None}
+        return {"trang_thai": "khong_khop", "best": None, "z_thu2": None, "nho_ti_so": False}
     best = max(ket.values(), key=lambda x: x["z"])
     khac = [x["z"] for x in ket.values() if x["logo"] != best["logo"]]
     z2 = max(khac) if khac else None
     dat = best["z"] >= Z_NGUONG and best["max"] >= MAX_NGUONG
+    nho_ti_so = False
     if not dat and cong_ti_so():  # vế tỉ số: z vừa phải nhưng bỏ xa hạng nhì (logo KHÁC best); không có hạng nhì ⇒ không dùng vế này
-        dat = (best["z"] >= Z_THAP_TI_SO and best["max"] >= MAX_NGUONG
-               and z2 is not None and z2 > 0 and best["z"] / z2 >= TI_SO_HANG_NHI)
+        nho_ti_so = dat = (best["z"] >= Z_THAP_TI_SO and best["max"] >= MAX_NGUONG
+                           and z2 is not None and z2 > 0 and best["z"] / z2 >= TI_SO_HANG_NHI
+                           and len({x["logo"] for x in ket.values()}) >= N_LOGO_TI_SO
+                           and best.get("muc", best["logo"]) in CAU_HINH)
     if not dat:
         tt = "khong_khop"
     elif best["logo"] not in ALLOWLIST or best["quy_dao"] in QUY_DAO_LOAI:
         tt = "ngoai_allowlist"
     else:
         tt = "khop"
-    return {"trang_thai": tt, "best": best, "z_thu2": z2}
+    return {"trang_thai": tt, "best": best, "z_thu2": z2, "nho_ti_so": nho_ti_so}
 
 
 def ti_le_box_ngoai(best: dict, bang_he_so, boxes, rong: int, cao: int) -> float | None:
@@ -178,7 +186,7 @@ def danh_gia_bong(video: str, boxes=()) -> dict:
             except Exception as e:  # noqa: BLE001
                 log.warning("thay logo quỹ đạo (bong) qd_box_ngoai_qd lỗi %s: %s", type(e).__name__, e)
             if cot["qd_trang_thai"] == "khop":
-                kiem_noi_dung_khop(video, b, cot)
+                kiem_noi_dung_khop(video, b, cot, bat_buoc=ch["nho_ti_so"])
     except Exception as e:  # noqa: BLE001 — bong không được làm hỏng job
         log.warning("thay logo quỹ đạo (bong) lỗi %s: %s", type(e).__name__, e)
         cot["qd_trang_thai"] = "loi"
