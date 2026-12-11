@@ -293,7 +293,7 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
         qd = None
         if che == "bat":  # nhận TRƯỚC (đọc video gốc, không đụng đầu ra) rồi quyết định
             cot_qd = quy_dao.danh_gia_bong(video, boxes)
-            if a4.la_nhanh_a4(cot_qd):
+            if a4.bat_a4() and a4.la_nhanh_a4(cot_qd):  # cờ THAY_LOGO_A4 mặc định TẮT
                 return _ket_a4(conn, vid, video, dau_ra, ffmpeg, cot_qd, boxes, nguon, thu_muc_file, t0, vet_cu=vet_cu, mien_tay=mien_tay)
             qd, best = _quyet_dinh_bat(cot_qd, boxes, giay_video=nguon.so_khung() / (nguon.fps or 30.0), da_qua=time.time() - t0,
                                  vet_cu=vet_cu, mien_tay=mien_tay)

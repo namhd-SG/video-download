@@ -16,6 +16,7 @@ from ..quyet_dinh import TRANG_THAI_A4, _la_a4, quyet_dinh_bat
 from . import hang as H
 
 log = logging.getLogger(__name__)
+TEN_CO_A4 = "THAY_LOGO_A4"   # "1" ⇒ bật nhánh A4 trong xu_ly; mặc định TẮT ⇒ A4 đi luồng chung như main (quyet_dinh_bat ⇒ cho_nguoi)
 BIEN_KIEM_SAU = 0.35   # chừa ≥ 35 % ngân sách còn lại khi vào render cho kiem_sau (kiem_sau ≈ 1 lượt giải mã)
 
 
@@ -29,6 +30,10 @@ class KetA4(NamedTuple):
     ly_do: str
     cot: dict            # cột qd_* bổ sung cho nhật ký
     khung: dict          # {i: [hộp icon bay]} cho ảnh trước/sau
+
+
+def bat_a4() -> bool:
+    return os.environ.get(TEN_CO_A4, "").strip() == "1"
 
 
 def la_nhanh_a4(cot_qd: dict) -> bool:

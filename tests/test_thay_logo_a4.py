@@ -185,13 +185,19 @@ def test_loi_trong_nhanh_cho_nguoi_khong_file(vd, tmp_path, monkeypatch, hong):
 
 
 # ---- cách ly trong xu_ly (QUY_DAO=bat + CHU=bat) ----
-def _xu_ly(v, tmp_path, monkeypatch, cot=COT):
+def _xu_ly(v, tmp_path, monkeypatch, cot=COT, co_a4="1", chu_rong=False):
+    if co_a4 is None:
+        monkeypatch.delenv(a4.TEN_CO_A4, raising=False)
+    else:
+        monkeypatch.setenv(a4.TEN_CO_A4, co_a4)
     monkeypatch.setenv(quy_dao.TEN_CO, "bat")
     monkeypatch.setenv(chu_mo.TEN_CO, "bat")
     monkeypatch.setattr(quy_dao, "danh_gia_bong", lambda v, boxes=(): dict(cot))
     for ten, mod in (("chay_loi", xu_ly_video), ("chu_bat", xu_ly_video), ("_de_them_vet_v2", xu_ly_video), ("_thu_render_qd", xu_ly_video)):
         monkeypatch.setattr(mod, ten, lambda *a, _t=ten, **k: pytest.fail(f"nhánh A4 không được gọi {_t}"))
     monkeypatch.setattr(xu_ly_video.render, "render_video", lambda *a, **k: pytest.fail("nhánh A4 không được render v2"))
+    if chu_rong:  # luồng chung (cờ A4 tắt) vẫn gọi nhánh chữ như main ⇒ chữ không nhận gì
+        monkeypatch.setattr(xu_ly_video, "chu_bat", lambda *a, **k: ({}, None))
     conn = nhat_ky.mo(tmp_path / "log.db")
     kq = xu_ly_video.xu_ly(v, [BoxMoi(10, 600, 20, 90, 90, nguon="agy")], str(tmp_path / "ra.mp4"), conn, tmp_path / "f",
                            nguon_video="drive:a4", ffmpeg=FFMPEG)
@@ -216,6 +222,15 @@ def test_xu_ly_a4_thieu_bang_cho_nguoi_cach_ly(vd, tmp_path, monkeypatch):
 def test_xu_ly_a4_khong_khop_cung_cach_ly_cho_nguoi(vd, tmp_path, monkeypatch, tt):
     kq, v = _xu_ly(vd("du"), tmp_path, monkeypatch, {**COT, "qd_trang_thai": tt})
     assert (kq["trang_thai"], kq["dau_ra"]) == ("cho_nguoi", None) and v["qd_quyet_dinh"] == "cho_nguoi"
+
+
+@pytest.mark.parametrize("co_a4", [None, "", "0", "bat"])
+def test_xu_ly_a4_co_tat_khong_vao_nhanh_a4_cho_nguoi_nhu_main(vd, tmp_path, monkeypatch, co_a4):
+    """Cờ THAY_LOGO_A4 tắt (mặc định): không gọi xu_ly_a4; luồng chung quyet_dinh_bat ⇒ cho_nguoi a4_chua_du_logo, không file ra."""
+    monkeypatch.setattr(a4, "xu_ly_a4", lambda *a, **k: pytest.fail("cờ tắt không được vào nhánh A4"))
+    kq, v = _xu_ly(vd("du"), tmp_path, monkeypatch, co_a4=co_a4, chu_rong=True)
+    assert (kq["trang_thai"], kq["dau_ra"]) == ("cho_nguoi", None) and not (tmp_path / "ra.mp4").exists()
+    assert (v["qd_quyet_dinh"], v["qd_ly_do"]) == ("cho_nguoi", "a4_chua_du_logo")
 
 
 # ---- phòng thủ chiều sâu: A4 ngoài đường render quỹ đạo chung ----

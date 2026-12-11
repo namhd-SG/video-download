@@ -4,6 +4,6 @@ Cách ly khỏi đường quỹ đạo chung: KHÔNG có trong `CAU_HINH` / `MUC
 `tai_nguyen/quy_dao/a4/` (MANIFEST riêng). Bất biến: chỉ ra file khi CẢ 4 vùng qua kiểm trước + kiểm sau; còn lại ⇒ cho_nguoi.
 """
 from .hang import CAC_VUNG
-from .xu_ly_a4 import KetA4, la_nhanh_a4, xu_ly_a4
+from .xu_ly_a4 import TEN_CO_A4, KetA4, bat_a4, la_nhanh_a4, xu_ly_a4
 
-__all__ = ["CAC_VUNG", "KetA4", "la_nhanh_a4", "xu_ly_a4"]
+__all__ = ["CAC_VUNG", "TEN_CO_A4", "KetA4", "bat_a4", "la_nhanh_a4", "xu_ly_a4"]

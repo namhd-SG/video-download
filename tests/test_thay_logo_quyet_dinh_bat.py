@@ -197,8 +197,13 @@ def test_xu_ly_a4_cho_nguoi_khong_chay_loi_khong_ghi_file(clip_file, tmp_path, m
 
 
 @pytestmark_xl
-def test_xu_ly_mien_tay_a4_van_goi_bo_nhan_va_cho_nguoi(clip_file, tmp_path, monkeypatch):  # ĐP Q1 (b)
+@pytest.mark.parametrize("co_a4,ly_do", [("1", "mien_tay"), (None, "a4_chua_du_logo")])  # cờ THAY_LOGO_A4 tắt ⇒ như main
+def test_xu_ly_mien_tay_a4_van_goi_bo_nhan_va_cho_nguoi(clip_file, tmp_path, monkeypatch, co_a4, ly_do):  # ĐP Q1 (b)
     clip, p = clip_file
+    if co_a4 is None:
+        monkeypatch.delenv("THAY_LOGO_A4", raising=False)
+    else:
+        monkeypatch.setenv("THAY_LOGO_A4", co_a4)
     monkeypatch.setenv(quy_dao.TEN_CO, "bat")
     goi = []
     monkeypatch.setattr(quy_dao, "danh_gia_bong", lambda v, boxes=(): goi.append(1) or _cot("icon_A4", "elip_a4"))
@@ -207,7 +212,7 @@ def test_xu_ly_mien_tay_a4_van_goi_bo_nhan_va_cho_nguoi(clip_file, tmp_path, mon
     conn = nhat_ky.mo(tmp_path / "log.db")
     kq = xu_ly_video.xu_ly(str(p), clip.box_moi(khung=(5, 12, 20, 28, 35)), str(tmp_path / "ra.mp4"), conn, tmp_path / "f",
                            nguon_video="drive:a4", ffmpeg=FFMPEG, mien_tay=True)
-    assert goi == [1] and (kq["trang_thai"], kq["dau_ra"]) == ("cho_nguoi", None) and "mien_tay" in kq["ly_do"]
+    assert goi == [1] and (kq["trang_thai"], kq["dau_ra"]) == ("cho_nguoi", None) and ly_do in kq["ly_do"]
     assert not (tmp_path / "ra.mp4").exists()
 
 
