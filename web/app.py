@@ -30,7 +30,7 @@ from tiktok_music_downloader.nguon import (
     mo_ta_cac_nguon, nen_tang_bat, tach_link)
 from tiktok_music_downloader.tai_anh_cau_hinh import (
     LOAI_ANH, LOAI_CA_HAI, LOAI_VIDEO, NEN_TANG_CO_ANH, TIEN_TO_ID_ANH, tai_anh_dang_bat)
-from tiktok_music_downloader.utils import che_url
+from tiktok_music_downloader.utils import che_url, is_search_tab_khong_ho_tro
 from tiktok_music_downloader.thay_logo import lam_lai as thay_logo_lam_lai
 from web import cat_tutorial_routes
 from web import gan_phien_ban_tai_nguyen
@@ -633,6 +633,11 @@ def create_job(payload: CreateJobRequest,
         if over_cap is not None:
             raise HTTPException(status_code=429, detail=over_cap)
     if nguon is None:
+        if is_search_tab_khong_ho_tro(payload.url):
+            raise HTTPException(
+                status_code=400,
+                detail=("tab tìm kiếm TikTok này (người dùng/ảnh/live...) không liệt kê video để tải hàng loạt; "
+                        "hãy mở tab Video hoặc Top của kết quả tìm kiếm rồi dán lại link"))
         raise HTTPException(
             status_code=400,
             detail=f"url không được nhận. Link hỗ trợ: {mo_ta_cac_nguon()}",
