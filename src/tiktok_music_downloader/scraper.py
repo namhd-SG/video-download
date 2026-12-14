@@ -37,6 +37,7 @@ from tiktok_music_downloader.utils import (
     STEALTH_INIT_JS,
     VideoRef,
     is_profile_page,
+    chuan_hoa_search_url,
     is_search_page,
     parse_photo_url,
     parse_video_url,
@@ -756,6 +757,7 @@ def scrape_music_page(
     Phần quét nằm ở `quet_tren_trang` (dùng được với page có sẵn); hàm này chỉ lo
     mở/đóng context quanh nó.
     """
+    music_url = chuan_hoa_search_url(music_url)
     ua = user_agent or random_user_agent()
     log.info(
         "scraping host=%s loai=%s (max=%d, headless=%s, proxy=%s, profile=%s)",

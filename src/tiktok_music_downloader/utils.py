@@ -15,7 +15,13 @@ _PHOTO_RE = re.compile(r"https?://(?:www\.)?tiktok\.com/@[\w.\-]+/photo/(\d+)", 
 # Slug allows: \w (Unicode word chars — Vietnamese, Russian, etc.),
 # hyphen, and `%` for percent-encoded URLs (e.g., Arabic slugs pasted from browser).
 _MUSIC_RE = re.compile(r"https?://(?:www\.)?tiktok\.com/music/[\w\-%]+-(\d+)", re.I)
-_SEARCH_RE = re.compile(r"https?://(?:www\.)?tiktok\.com/search/?\?", re.I)
+# `/search?q=` (tab "Top") và `/search/video?q=` (tab "Video", link user dán từ
+# thanh địa chỉ) cùng là trang kết quả liệt kê được video. Tab khác (user, photo,
+# live, ...) KHÔNG nằm trong đây — xem `_SEARCH_TAB_KHAC_RE`.
+_SEARCH_RE = re.compile(r"https?://(?:www\.)?tiktok\.com/search(?:/video)?/?\?", re.I)
+_SEARCH_VIDEO_TAB_RE = re.compile(r"(https?://(?:www\.)?tiktok\.com/search)/video(/?\?)", re.I)
+# Tab search không liệt kê video (người dùng, ảnh, live, âm thanh...) ⇒ báo lỗi rõ, không rơi yt-dlp.
+_SEARCH_TAB_KHAC_RE = re.compile(r"https?://(?:www\.)?tiktok\.com/search/(?!video/?\?)[\w\-]+/?\?", re.I)
 # Hashtag page: /tag/<slug>. Same slug charset as music (Unicode word chars,
 # hyphen, percent-encoding) but with no trailing numeric id to anchor on.
 _TAG_RE = re.compile(r"https?://(?:www\.)?tiktok\.com/tag/([\w\-%]+)", re.I)
@@ -217,8 +223,25 @@ def is_music_page(url: str) -> bool:
 
 
 def is_search_page(url: str) -> bool:
-    """True if url is a TikTok search results page (`/search?q=...`)."""
+    """True if url is a TikTok search results page (`/search?q=...` or `/search/video?q=...`)."""
     return bool(_SEARCH_RE.match(url.strip()))
+
+
+def is_search_tab_khong_ho_tro(url: str) -> bool:
+    """True nếu là tab search TikTok không liệt kê được video (`/search/user?q=`, `/search/photo?q=`, ...)."""
+    return bool(_SEARCH_TAB_KHAC_RE.match(url.strip()))
+
+
+def chuan_hoa_search_url(url: str) -> str:
+    """`/search/video?q=` → `/search?q=`; mọi URL khác giữ nguyên.
+
+    Đo 14/12 (máy dev, ẩn danh, cùng scraper): `/search?q=X` ra 40 link, feed
+    `search/general/full` về; `/search/video?q=X` ra 0 link và KHÔNG có feed nào về
+    ⇒ tab Video không đi đường feed mà scraper hâm/đọc được. Trang `/search` cùng
+    từ khoá liệt kê cùng loại thẻ video nên dùng nó thay.
+    """
+    u = url.strip()
+    return _SEARCH_VIDEO_TAB_RE.sub(r"\1\2", u, count=1) if _SEARCH_VIDEO_TAB_RE.match(u) else url
 
 
 def is_tag_page(url: str) -> bool:

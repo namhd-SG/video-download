@@ -161,3 +161,70 @@ def test_fetch_refs_di_qua_bang_nguon(monkeypatch, tmp_path):
     assert goi[0][1]["max_videos"] == 4 and goi[0][1]["kw_profile"] == {"profile_dir": None}
     assert goi[0][1]["passes"] == queue_mod.SO_VONG_DAO_SAU
     assert goi[0][1]["max_seconds"] == queue_mod.TRAN_GIAY_MOT_LUOT
+
+
+# --- search TikTok tab Video / tab khác (14/12: link /search/video?q= bị 400) ---
+
+URL_SEARCH_VIDEO = [
+    "https://www.tiktok.com/search/video?q=Christmas%20Candy%20Cane%20Queen&t=1797240161229",
+    "https://tiktok.com/search/video/?q=abc",
+    "  https://www.tiktok.com/search/video?q=abc  ",
+]
+URL_SEARCH_TAB_KHAC = [
+    "https://www.tiktok.com/search/user?q=abc",
+    "https://www.tiktok.com/search/photo?q=abc",
+    "https://www.tiktok.com/search/live?q=abc",
+    "https://www.tiktok.com/search/videos?q=abc",
+]
+
+
+@pytest.mark.parametrize("url", URL_SEARCH_VIDEO)
+def test_search_tab_video_vao_nguon_tiktok(url):
+    n = chon_nguon(url)
+    assert n is not None and n.ten == "tiktok"
+
+
+@pytest.mark.parametrize("url", URL_SEARCH_VIDEO)
+def test_cong_nhan_search_tab_video(tmp_path, monkeypatch, url):
+    db = _dung_app(tmp_path, monkeypatch)
+    ra = app_mod.create_job(app_mod.CreateJobRequest(url=url, so_luong=5), nguoi_tao="a@x.vn")
+    assert ra["nen_tang"] == "tiktok" and models.get_job(db, ra["id"])["nen_tang"] == "tiktok"
+
+
+@pytest.mark.parametrize("url", URL_SEARCH_TAB_KHAC)
+def test_search_tab_khac_bao_loi_rieng_khong_ghi_job(tmp_path, monkeypatch, url):
+    db = _dung_app(tmp_path, monkeypatch)
+    assert chon_nguon(url) is None
+    with pytest.raises(HTTPException) as e:
+        app_mod.create_job(app_mod.CreateJobRequest(url=url, so_luong=5), nguoi_tao="a@x.vn")
+    assert e.value.status_code == 400 and "tab tìm kiếm TikTok" in e.value.detail
+    assert models.list_jobs(db, None) == []
+
+
+def test_chuan_hoa_search_url_doi_tab_video_ve_search_giu_tham_so():
+    from tiktok_music_downloader.utils import chuan_hoa_search_url
+    assert chuan_hoa_search_url("https://www.tiktok.com/search/video?q=a%20b&t=1") == "https://www.tiktok.com/search?q=a%20b&t=1"
+    assert chuan_hoa_search_url("https://www.tiktok.com/search?q=a") == "https://www.tiktok.com/search?q=a"
+    assert chuan_hoa_search_url("https://www.tiktok.com/music/x-123") == "https://www.tiktok.com/music/x-123"
+    assert chuan_hoa_search_url("https://evil.com/r?u=https://www.tiktok.com/search/video?q=a") == "https://evil.com/r?u=https://www.tiktok.com/search/video?q=a"
+
+
+def test_scraper_quet_trang_search_chu_khong_phai_search_video(monkeypatch):
+    """Scraper phải quét `/search?q=`: đo 14/12 `/search/video?q=` ra 0 link."""
+    from contextlib import contextmanager
+    from tiktok_music_downloader import scraper
+
+    class Ctx:
+        def new_page(self): return object()
+        def close(self): pass
+
+    @contextmanager
+    def gia_pw():
+        yield object()
+
+    quet = []
+    monkeypatch.setattr(scraper, "sync_playwright", gia_pw)
+    monkeypatch.setattr(scraper, "_open_context", lambda *a, **k: (None, Ctx()))
+    monkeypatch.setattr(scraper, "quet_tren_trang", lambda page, url, *a, **k: quet.append(url) or [])
+    scraper.scrape_music_page("https://www.tiktok.com/search/video?q=abc&t=1")
+    assert quet == ["https://www.tiktok.com/search?q=abc&t=1"]
