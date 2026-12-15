@@ -200,7 +200,7 @@ def _thu_render_qd(video: str, dau_ra: str, ffmpeg: str, best: dict, cot_qd: dic
         cot_qd.update(qd_quyet_dinh="v2", qd_ly_do=f"loi_render: {type(e).__name__}: {e}"[:300])
         return None
     cot_qd.update(qd_giay_render=kq["giay_render"], qd_logo_da_thay=json.dumps(
-        {k: kq[k] for k in ("logo", "muc", "khung_thay", "so_khung", "giay_can_tu_the")}, ensure_ascii=False))
+        {k: kq[k] for k in ("logo", "muc", "khung_thay", "so_khung", "giay_can_tu_the", "can_quy_dao", "kiem_sau") if k in kq}, ensure_ascii=False))
     return dau_ra
 
 

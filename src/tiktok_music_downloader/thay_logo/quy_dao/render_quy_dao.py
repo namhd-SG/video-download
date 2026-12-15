@@ -16,6 +16,7 @@ import numpy as np
 from .. import render
 from . import CAU_HINH
 from .go_va_de import (k_ho1_tai, mat_na_loi, mat_na_vuong, mau_can, nap_ban_do, nap_logo_moi)
+from .can_quy_dao import R_RONG, can_poses, do_lech
 from .go_va_de.can_tu_the import can_tu_the, xam
 from .tu_the_khung import so_khung_ket, tu_the_khung
 
@@ -25,6 +26,18 @@ SO_KHUNG_TOI_THIEU = 5
 
 class QuaNganSach(Exception):
     """Đồng hồ tường vượt ngân sách giữa vòng render."""
+
+
+class KiemSauTruot(Exception):
+    """Sau gỡ logo cũ vẫn còn rõ (điểm khớp mẫu logo cũ cao) ⇒ bỏ bản ra, nhánh gọi rơi v2 (không giao video đè-lên-logo-cũ)."""
+
+
+# Kiểm-sau (lô job 23, 15/12): đo điểm khớp mẫu logo cũ (thông cao, mặt nạ lõi) trên khung ĐÃ GỠ, chưa đè, mỗi CHU_KY_KIEM_SAU khung.
+# Gỡ sạch ⇒ điểm ≈ nền (thấp); gỡ trượt chỗ / thiếu ⇒ mẫu cũ còn ⇒ điểm cao như trước gỡ. Hiệu chỉnh trên A3/A6/A7 test-261201 (xem PR).
+CHU_KY_KIEM_SAU = 5
+T_SOT = 0.45          # điểm khớp sau gỡ ≥ T_SOT ⇒ khung đó còn logo cũ
+TI_SOT_MAX = 0.45     # > 45 % khung đo còn logo cũ ⇒ trượt (đo 15/12: sạch A3 0,21 · A6 0,10 · A7 0,00 · icon_xanh_la 74 0,28 (soát ảnh: sạch); lệch A6 0,61)
+P50_MAX = 0.33        # trung vị điểm sót ≥ 0,33 ⇒ trượt (sạch A3 0,27 · A6 0,29 · A7 0,18; lệch A7 0,35 · A6 0,49)
 
 
 class BoiCanh:
@@ -69,7 +82,17 @@ def k_khung(muc: str, i: int, fps: float) -> float:
     return 1.0
 
 
-def thay_khung(f: np.ndarray, p, ctx: BoiCanh, k: float = 1.0) -> tuple[np.ndarray, list[tuple[int, int, int, int]]]:
+def diem_sot(r: np.ndarray, p, ctx: BoiCanh) -> float | None:
+    """Điểm khớp mẫu logo cũ trên khung đã gỡ `r`, dò RỘNG ±R_RONG quanh tư thế gỡ p (gỡ trượt chỗ ⇒ logo cũ nằm lệch, cửa hẹp không thấy).
+    None: logo chạm mép / mục phủ kín."""
+    if ctx.phu_kin:
+        return None
+    c = ctx.c
+    th = can_tu_the(xam(r), ctx.mau, ctx.mat_na, *p, R=R_RONG, dgs=np.array([0.0]), canh_mep=c["canh_mep"], diem_min=-1.0)
+    return None if th is None else th[3]
+
+
+def thay_khung(f: np.ndarray, p, ctx: BoiCanh, k: float = 1.0, sot: list | None = None) -> tuple[np.ndarray, list[tuple[int, int, int, int]]]:
     """Một khung BGR uint8 + tư thế p=(cx,cy,g) ⇒ (khung mới, [ROI (y0,y1,x0,x1) đã đụng]). p không hữu hạn ⇒ (f nguyên, []): 0 px đổi.
     k ≤ 0 (logo cũ chưa hiện) cũng giữ nguyên. Mọi điểm ảnh ngoài các ROI trả về giữ nguyên."""
     if not np.all(np.isfinite(p)) or k <= 0:
@@ -80,6 +103,8 @@ def thay_khung(f: np.ndarray, p, ctx: BoiCanh, k: float = 1.0) -> tuple[np.ndarr
         return o, [roi_de] if roi_de[1] > roi_de[0] else []
     gx, gy, gg = ctx.can(f, cx, cy, g)
     r, _a, roi_go = ctx.bd.go(f, gx, gy, gg, k, ctx.cfg["sm"])
+    if sot is not None and k >= 0.5:  # đo phần sót trên khung đã gỡ, chưa đè (logo mờ dần k<0,5 ⇒ mẫu yếu, bỏ qua)
+        sot.append(diem_sot(r, (gx, gy, gg), ctx))
     o, _al, roi_de = ctx.lm.de(r, cx, cy, g + ctx.cfg["goc_bu"])
     return o, [x for x in (roi_go, roi_de) if x[1] > x[0]]
 
@@ -119,6 +144,14 @@ def render_quy_dao(video: str, dau_ra: str, ffmpeg: str, best: dict, *, ngan_sac
             raise ValueError(f"video {n} khung < {SO_KHUNG_TOI_THIEU}")
         ctx = BoiCanh(muc)
         poses = tu_the_khung(best, n, fps)
+        tk_can = {"tin": False}
+        if not ctx.phu_kin:  # căn quỹ đạo theo video: tư thế đã căn dùng cho CẢ gỡ lẫn đè
+            het = (lambda: time.monotonic() - t0 > ngan_sach_giay) if ngan_sach_giay is not None else None
+            lech, khung_do = do_lech(cap, poses, ctx, het_gio=het)
+            so_do = int(sum(1 for j in range(0, n, 2) if j < len(poses) and np.all(np.isfinite(poses[j]))))
+            poses, tk_can = can_poses(poses, lech, khung_do, so_do=so_do)
+            cap.set(cv2.CAP_PROP_POS_FRAMES, 0)
+        sot: list = []
         proc = render.mo_ong_ffmpeg(ffmpeg, video, dau_ra, W, H, fps, luong, crf)
         i, thay, hong, vo_ong = 0, 0, True, False
         try:
@@ -129,7 +162,7 @@ def render_quy_dao(video: str, dau_ra: str, ffmpeg: str, best: dict, *, ngan_sac
                 if not ok:
                     break
                 p = poses[i] if i < len(poses) else (np.nan,) * 3
-                out, rois = thay_khung(f, p, ctx, k_khung(muc, i, fps))
+                out, rois = thay_khung(f, p, ctx, k_khung(muc, i, fps), sot if i % CHU_KY_KIEM_SAU == 0 else None)
                 thay += bool(rois)
                 try:
                     proc.stdin.write(out.tobytes())
@@ -140,10 +173,24 @@ def render_quy_dao(video: str, dau_ra: str, ffmpeg: str, best: dict, *, ngan_sac
             if i != n and not vo_ong and so_khung_ket(best, fps):
                 # màn kết tính từ n (CAP_PROP_FRAME_COUNT): đọc được số khung khác ⇒ ranh màn kết lệch ⇒ bỏ bản ra (agy R1b Q1)
                 raise ValueError(f"đọc {i} khung ≠ {n} khung khai báo, quỹ đạo có màn kết ⇒ không tin ranh")
+            ks = kiem_sau(sot)
+            if not ks["dat"]:
+                raise KiemSauTruot(f"kiem_sau: {ks} · can {tk_can}")
             hong = False
         finally:
             _don(proc, dau_ra, hong)
     finally:
         cap.release()
     return {"so_khung": i, "khung_thay": thay, "giay_render": round(time.monotonic() - t0, 2),
-            "giay_can_tu_the": round(ctx.giay_can, 2), "logo": best.get("logo"), "muc": muc}
+            "giay_can_tu_the": round(ctx.giay_can, 2), "logo": best.get("logo"), "muc": muc, "can_quy_dao": tk_can, "kiem_sau": ks}
+
+
+def kiem_sau(sot: list) -> dict:
+    """Từ điểm sót các khung đo ⇒ {dat, n, ti_sot, p50, p90}. Không khung đo được (phủ kín / chạm mép hết) ⇒ đạt (không có gì để chấm)."""
+    d = np.array([x for x in sot if x is not None], float)
+    if not len(d):
+        return {"dat": True, "n": 0}
+    ti = float((d >= T_SOT).mean())
+    p50 = float(np.median(d))
+    return {"dat": ti <= TI_SOT_MAX and p50 < P50_MAX, "n": int(len(d)), "ti_sot": round(ti, 3),
+            "p50": round(p50, 3), "p90": round(float(np.percentile(d, 90)), 3)}
