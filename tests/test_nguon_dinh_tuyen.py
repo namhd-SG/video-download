@@ -228,3 +228,17 @@ def test_scraper_quet_trang_search_chu_khong_phai_search_video(monkeypatch):
     monkeypatch.setattr(scraper, "quet_tren_trang", lambda page, url, *a, **k: quet.append(url) or [])
     scraper.scrape_music_page("https://www.tiktok.com/search/video?q=abc&t=1")
     assert quet == ["https://www.tiktok.com/search?q=abc&t=1"]
+
+
+def test_search_tab_video_co_gach_cheo_thua_chuan_hoa_ve_search_khong_gach_cheo():
+    """`/search/video/?q=` ⇒ `/search?q=` (không để lại `/search/?q=`) và log gọi nó là `khac`, không phải `video`."""
+    from tiktok_music_downloader.utils import chuan_hoa_search_url, loai_nguon
+    assert chuan_hoa_search_url("https://www.tiktok.com/search/video/?q=a") == "https://www.tiktok.com/search?q=a"
+    assert loai_nguon("https://www.tiktok.com/search/video/?q=a") == "khac"
+    assert loai_nguon("https://www.tiktok.com/search/video?q=a") == "khac"
+    assert loai_nguon("https://www.tiktok.com/@u/video/123") == "video"   # link video lẻ giữ nhãn cũ
+
+
+def test_huong_dan_nhac_link_tab_video():
+    import pathlib
+    assert "tiktok.com/search/video?q=" in pathlib.Path("web/static/huong-dan.js").read_text(encoding="utf-8")

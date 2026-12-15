@@ -13,7 +13,7 @@
   // đây chỉ là ví dụ dạng link để người dùng nhận ra. Loại mới chưa có ví dụ vẫn hiện, chỉ thiếu
   // dòng ví dụ.
   const VI_DU = {
-    tiktok: "tiktok.com/music/…, tiktok.com/tag/…, tiktok.com/@tên-kênh, tiktok.com/search?q=…",
+    tiktok: "tiktok.com/music/…, tiktok.com/tag/…, tiktok.com/@tên-kênh, tiktok.com/search?q=… (hoặc tab Video: tiktok.com/search/video?q=…)",
     fb_ads: "facebook.com/ads/library/?…",
     drive: "drive.google.com/drive/folders/… (thư mục chia sẻ công khai)",
     youtube_kenh: "youtube.com/@kênh, youtube.com/@kênh/shorts, youtube.com/@kênh/videos, youtube.com/playlist?list=…",

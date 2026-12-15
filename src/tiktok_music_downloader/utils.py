@@ -19,7 +19,7 @@ _MUSIC_RE = re.compile(r"https?://(?:www\.)?tiktok\.com/music/[\w\-%]+-(\d+)", r
 # thanh địa chỉ) cùng là trang kết quả liệt kê được video. Tab khác (user, photo,
 # live, ...) KHÔNG nằm trong đây — xem `_SEARCH_TAB_KHAC_RE`.
 _SEARCH_RE = re.compile(r"https?://(?:www\.)?tiktok\.com/search(?:/video)?/?\?", re.I)
-_SEARCH_VIDEO_TAB_RE = re.compile(r"(https?://(?:www\.)?tiktok\.com/search)/video(/?\?)", re.I)
+_SEARCH_VIDEO_TAB_RE = re.compile(r"(https?://(?:www\.)?tiktok\.com/search)/video/?(\?)", re.I)
 # Tab search không liệt kê video (người dùng, ảnh, live, âm thanh...) ⇒ báo lỗi rõ, không rơi yt-dlp.
 _SEARCH_TAB_KHAC_RE = re.compile(r"https?://(?:www\.)?tiktok\.com/search/(?!video/?\?)[\w\-]+/?\?", re.I)
 # Hashtag page: /tag/<slug>. Same slug charset as music (Unicode word chars,
@@ -192,6 +192,8 @@ def che_url(text: object, toi_da: int | None = 300) -> str:
 def loai_nguon(url: str) -> str:
     """Loại nguồn quét để LOG thay cho chính URL: `video|profile|music|tag|khac`."""
     s = (url or "").lower()
+    if _SEARCH_RE.match(s) or _SEARCH_TAB_KHAC_RE.match(s):
+        return "khac"   # trang search (kể cả `/search/video/?q=` có `/` thừa): không phải một video lẻ
     if "/video/" in s or "/photo/" in s:
         return "video"
     if "/@" in s:
