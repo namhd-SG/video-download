@@ -16,7 +16,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from . import chu_mo, nhat_ky, quy_dao, render
+from . import cat_outro, chu_mo, nhat_ky, quy_dao, render
 from .chu_mo.bat import chay_bat as chu_bat
 from .quy_dao import a4
 from .quy_dao.anh_thu import anh_thu
@@ -250,7 +250,7 @@ def _anh_thu_bong(video: str, cot_qd: dict, thu_muc: Path) -> dict:
 
 
 def _ket_a4(conn, vid: int, video: str, dau_ra: str, ffmpeg: str, cot_qd: dict, boxes: list[BoxMoi], nguon, thu_muc_file: Path,
-            t0: float, *, vet_cu, mien_tay: bool) -> dict:
+            t0: float, *, vet_cu, mien_tay: bool, man_ket_agy: bool | None = None) -> dict:
     """Nhánh A4 CÁCH LY (plan 261209 L1): không lõi v2 / render v2 / đè vết v2 / nhánh chữ. `a4.xu_ly_a4` không ném; đủ 4 vùng ⇒ `render`,
     còn lại ⇒ `cho_nguoi` không file ra. Không có vết v2 ⇒ không track/ảnh soi; ảnh trước/sau lấy khung có icon bay."""
     giay_video = nguon.so_khung() / (nguon.fps or 30.0)
@@ -264,8 +264,9 @@ def _ket_a4(conn, vid: int, video: str, dau_ra: str, ffmpeg: str, cot_qd: dict, 
     except Exception as e:  # noqa: BLE001
         log.warning("thay logo A4: không tạo được ảnh trước/sau video %s (%s): %s", vid, type(e).__name__, e)
     ket = time.time()
+    cot_cat = cat_outro.cat_neu_can(video, k.ra, ffmpeg, man_ket_agy, LUONG_OPENCV) if k.ra else {}
     nhat_ky.cap_nhat_video(conn, vid, trang_thai=trang_thai, ket_thuc=ket, giay_xu_ly=round(ket - t0, 1), rss_dinh_mb=_rss_dinh_mb(),
-                           loi_text=ly_do[:2000] or None, **cap_anh, **cot_qd)
+                           loi_text=ly_do[:2000] or None, **cap_anh, **cot_qd, **cot_cat)
     return {"video_log_id": vid, "trang_thai": trang_thai, "dau_ra": k.ra, "ly_do": ly_do, "vet_bi_bo": [], "nhay": []}
 
 
@@ -294,7 +295,7 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
         if che == "bat":  # nhận TRƯỚC (đọc video gốc, không đụng đầu ra) rồi quyết định
             cot_qd = quy_dao.danh_gia_bong(video, boxes)
             if a4.bat_a4() and a4.la_nhanh_a4(cot_qd):  # cờ THAY_LOGO_A4 mặc định TẮT
-                return _ket_a4(conn, vid, video, dau_ra, ffmpeg, cot_qd, boxes, nguon, thu_muc_file, t0, vet_cu=vet_cu, mien_tay=mien_tay)
+                return _ket_a4(conn, vid, video, dau_ra, ffmpeg, cot_qd, boxes, nguon, thu_muc_file, t0, vet_cu=vet_cu, mien_tay=mien_tay, man_ket_agy=man_ket_agy)
             qd, best = _quyet_dinh_bat(cot_qd, boxes, giay_video=nguon.so_khung() / (nguon.fps or 30.0), da_qua=time.time() - t0,
                                  vet_cu=vet_cu, mien_tay=mien_tay)
             cot_qd.update(qd_che_do=che, qd_quyet_dinh=qd.quyet_dinh, qd_ly_do=qd.ly_do)
@@ -368,11 +369,13 @@ def xu_ly(video: str, boxes: list[BoxMoi], dau_ra: str, conn, thu_muc_file: Path
         # nhánh chữ mờ bay ở chế độ `bong` (độc lập cờ quỹ đạo): chỉ GHI NHẬT KÝ `ch_*`; bỏ qua lượt có vết cũ / box tay (plan §2)
         if chu_mo.che_do() == "bong" and not vet_cu and not mien_tay:
             cot_ch = chu_mo.danh_gia_bong(video, cot_qd.get("qd_trang_thai"))
+        # outro thẻ app: cắt SAU mốc giờ v2 (giây cắt không vào giay_xu_ly) và sau ảnh trước/sau (khung chọn có thể nằm trong outro)
+        cot_cat = cat_outro.cat_neu_can(video, ra, ffmpeg, man_ket_agy, LUONG_OPENCV) if trang_thai == "render" else {}
         nhat_ky.cap_nhat_video(
             conn, vid, trang_thai=trang_thai, ket_thuc=ket_thuc_v2, giay_xu_ly=round(ket_thuc_v2 - t0 - giay_ngoai_v2, 1),
             rss_dinh_mb=_rss_dinh_mb(), loi_text=ly_do[:2000] or None,
             duong_dan_track=nhat_ky.luu_track(thu_muc_file, vid, [v.track for v in vets]) if kq else None,
-            duong_dan_sheet=tao_anh_soi(video, ra, kq, d / "sheet.jpg", hat=vid) if kq else None, **cap_anh, **cot_qd, **cot_ch)
+            duong_dan_sheet=tao_anh_soi(video, ra, kq, d / "sheet.jpg", hat=vid) if kq else None, **cap_anh, **cot_qd, **cot_ch, **cot_cat)
         return {"video_log_id": vid, "trang_thai": trang_thai, "dau_ra": ra, "ly_do": ly_do,
                 "vet_bi_bo": kq.vet_bi_bo if kq else [], "nhay": [v.nhay for v in vets]}
     except Exception as e:
