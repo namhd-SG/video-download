@@ -433,3 +433,24 @@ def test_dau_hieu_model_sai_phai_di_voi_chu_model(monkeypatch, tmp_path, stderr,
     with pytest.raises(relay_may_dev.LoiAgy) as e:
         relay_may_dev.goi_agy([p])
     assert e.value.ma == ma
+
+
+def test_prompt_xin_ca_huy_hieu_avatar_ten_app_va_khong_bo_qua_nut(tmp_path, monkeypatch):
+    """USER-CHỐT 16/12 "đè hết không phân biệt": huy hiệu avatar tên app (Fotomu job 29) phải được xin; "nut bam" không còn trong
+    danh sách BỎ QUA (huy hiệu có dấu '+' trông như nút ⇒ agy bỏ). Vẫn bỏ màn kết / giao diện app / phụ đề."""
+    import json
+    import subprocess
+    thay = {}
+
+    def gia(cmd, **k):
+        thay["cmd"] = cmd
+        return subprocess.CompletedProcess(cmd, 0, '{"status": "SUCCESS", "structured_output": {"items": []}}', "")
+    monkeypatch.setattr(relay_may_dev.subprocess, "run", gia)
+    p = tmp_path / ("d" * 32 + ".jpg")
+    p.write_bytes(b"\xff\xd8\xff")
+    relay_may_dev.goi_agy([p])
+    prompt = thay["cmd"][thay["cmd"].index("-p") + 1]
+    mo_ta = json.loads(thay["cmd"][thay["cmd"].index("--json-schema") + 1])["properties"]["items"]["items"]["properties"]["watermarks"]["description"]
+    assert "huy hieu" in prompt and "huy hieu" in mo_ta and "avatar" in mo_ta
+    bo_qua = mo_ta.split("BO QUA:")[1]
+    assert "nut bam" not in bo_qua and all(x in bo_qua for x in ("man ket toan man", "giao dien app", "phu de"))
